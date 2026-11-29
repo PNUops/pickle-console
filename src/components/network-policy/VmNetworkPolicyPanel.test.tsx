@@ -261,7 +261,7 @@ describe('VM network policy panel', () => {
 
   test.each([
     ['revoked grant', { status: 403, code: 'WORKSPACE_ROLE_INSUFFICIENT', title: 'VM 통신 정책을 조회할 수 없어요', detail: 'VM 열람자 이상의 접근 권한이 필요해요.' }],
-    ['masked target', { status: 404, code: 'VM_NOT_FOUND', title: 'VM을 찾을 수 없어요', detail: 'VM을 찾을 수 없어요.' }],
+    ['masked target', { status: 404, code: 'RESOURCE_NOT_FOUND', title: '리소스를 찾을 수 없어요', detail: 'VM을 찾을 수 없어요.' }],
     ['expired session', { status: 401, code: 'UNAUTHORIZED', title: '로그인이 필요해요', detail: '다시 로그인해 주세요.' }],
   ])('hides the earlier rules and drops the draft when a refresh reports a %s', async (_name, problem) => {
     vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
@@ -294,7 +294,7 @@ describe('VM network policy panel', () => {
   test('re-reads the policy after a refused save and hides the rules once read access is gone', async () => {
     vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
     const forbidden = { status: 403, code: 'WORKSPACE_ROLE_INSUFFICIENT', title: 'VM 통신 정책을 변경할 수 없어요', detail: 'VM 편집자 이상의 접근 권한이 필요해요.' }
-    const masked = { status: 404, code: 'VM_NOT_FOUND', title: 'VM을 찾을 수 없어요', detail: 'VM을 찾을 수 없어요.' }
+    const masked = { status: 404, code: 'RESOURCE_NOT_FOUND', title: '리소스를 찾을 수 없어요', detail: 'VM을 찾을 수 없어요.' }
     const loadPolicy = vi.fn().mockResolvedValueOnce(base).mockRejectedValue(masked)
     const savePolicy = vi.fn().mockRejectedValue(forbidden)
     const user = userEvent.setup()
