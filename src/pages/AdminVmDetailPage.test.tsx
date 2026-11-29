@@ -17,6 +17,7 @@ import { AUTHORITY_OVERRIDES, mockInstitutionAuthority } from '../test/msw/insti
 import { renderApp } from '../test/render'
 import { uuid } from '../test/msw/ids'
 import { vmStore } from '../test/msw/handlers/vms'
+import type { AdminDomainView, AdminPortMappingView, AdminTaskView } from '../api/queries'
 
 function renderAsSysAdmin(path: string) {
   server.use(refreshSuccessHandler('access-sys-admin', sysAdminUser))
@@ -24,6 +25,124 @@ function renderAsSysAdmin(path: string) {
 }
 
 afterEach(() => vi.unstubAllEnvs())
+
+const opsVmId = uuid(56)
+const opsOrgId = uuid(1)
+const opsWorkspaceId = uuid(15)
+const opsDomainId = uuid(881)
+const observed = '2026-11-30T02:00:00Z'
+
+function opsPage<T>(content: T[], page = 0, totalPages = 1) {
+  return HttpResponse.json({ content, page, size: 5, totalPages, totalElements: content.length })
+}
+
+function opsTask(overrides: Partial<AdminTaskView> = {}): AdminTaskView {
+  return { taskId: uuid(880), vmId: opsVmId, orgId: opsOrgId, kind: 'PROVISION', status: 'DONE',
+    attempts: 1, currentStep: 3, totalSteps: 3, stepLabel: 'VM 구성', createdAt: observed, updatedAt: observed, ...overrides }
+}
+
+function opsDomain(overrides: Partial<AdminDomainView> = {}): AdminDomainView {
+  return { id: opsDomainId, vmId: opsVmId, orgId: opsOrgId, workspaceId: opsWorkspaceId,
+    kind: 'PLATFORM', fqdn: 'exact-vm.example.test', status: 'ACTIVE', routeStatus: 'FAILED',
+    dnsStatus: 'APPLIED', allowedWorkIds: ['vm.publication.read'], metadataVisible: true, ...overrides }
+}
+
+test('VM operations shows exact task outcomes and separate domain and relay apply states across pages', async () => {
+  const taskReads: string[] = [], portReads: string[] = [], domainPages: string[] = []
+  const mapping: AdminPortMappingView = { id: uuid(882), vmId: opsVmId, relayId: uuid(1), relayName: '시험 릴레이',
+    status: 'ACTIVE', applyState: 'FAILED', publicPort: 25000, targetPort: 8080, proto: 'TCP', createdAt: observed }
+  server.use(
+    http.get('*/api/v1/admin/tasks', ({ request }) => {
+      taskReads.push(new URL(request.url).searchParams.get('vmId') ?? '')
+      return opsPage([opsTask(), opsTask({ taskId: uuid(883), status: 'FAILED', lastError: '합성 작업 오류' })])
+    }),
+    http.get('*/api/v1/admin/port-mappings', ({ request }) => {
+      portReads.push(new URL(request.url).searchParams.get('vmId') ?? '')
+      return opsPage([mapping])
+    }),
+    http.get('*/api/v1/admin/domains', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      expect(params.get('workspaceId')).toBe(opsWorkspaceId)
+      expect(params.get('orgId')).toBe(opsOrgId)
+      const page = params.get('page') ?? ''
+      domainPages.push(page)
+      return page === '0' ? opsPage([
+        opsDomain({ id: uuid(889), vmId: uuid(57), fqdn: 'different-vm.example.test' }),
+        opsDomain({ id: uuid(890), orgId: uuid(2), fqdn: 'different-org.example.test' }),
+        opsDomain({ id: uuid(891), metadataVisible: false, fqdn: 'masked.example.test' }),
+      ], 0, 2) : opsPage([opsDomain()], 1, 2)
+    }),
+  )
+  renderAsSysAdmin(`/admin/vms/${opsVmId}?org=${opsOrgId}`)
+  await screen.findByRole('heading', { name: 'algo-judge' })
+  expect(taskReads).toEqual([])
+  await userEvent.click(screen.getByRole('tab', { name: '운영 상태' }))
+  expect(await screen.findByText('마지막 오류: 합성 작업 오류')).toBeInTheDocument()
+  expect(screen.getByText('완료', { exact: true })).toBeInTheDocument()
+  expect(await screen.findByText('릴레이 반영 실패')).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: 'exact-vm.example.test' })).toHaveAttribute('href', expect.stringContaining(`domainId=${opsDomainId}&fromVm=${opsVmId}`))
+  expect(screen.getByRole('link', { name: '이 VM의 작업 큐 보기' })).toHaveAttribute('href', `/admin/tasks?vmId=${opsVmId}&org=${opsOrgId}`)
+  expect(screen.getByRole('link', { name: '이 VM의 포트 매핑 보기' })).toHaveAttribute('href', `/admin/network?tab=forwardings&vmId=${opsVmId}&org=${opsOrgId}`)
+  expect(screen.queryByText(/(?:different-vm|different-org|masked)\.example/)).not.toBeInTheDocument()
+  expect(taskReads).toEqual([opsVmId])
+  expect(portReads).toEqual([opsVmId])
+  expect(domainPages).toEqual(['0', '1'])
+
+  await userEvent.click(screen.getByRole('link', { name: '이 VM의 포트 매핑 보기' }))
+  const back = await screen.findByRole('link', { name: 'VM 운영 상태로 돌아가기' })
+  expect(back).toHaveAttribute('href', `/admin/vms/${opsVmId}?tab=operations&org=${opsOrgId}`)
+  expect(await screen.findByText('반영 실패', { exact: true })).toBeInTheDocument()
+  expect(portReads).toEqual([opsVmId, opsVmId])
+})
+
+test('institution readers see authorized domains without querying system tasks or port mappings', async () => {
+  let systemReads = 0
+  server.use(refreshSuccessHandler('access-org-admin', orgAdminUser),
+    http.get('*/api/v1/admin/tasks', () => { systemReads++; return opsPage([]) }),
+    http.get('*/api/v1/admin/port-mappings', () => { systemReads++; return opsPage([]) }),
+    http.get('*/api/v1/admin/domains', () => opsPage([opsDomain()])),
+  )
+  renderApp(`/admin/vms/${opsVmId}?org=${opsOrgId}&tab=operations`)
+  expect(await screen.findByRole('link', { name: 'exact-vm.example.test' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: '최근 작업' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: '포트포워딩' })).not.toBeInTheDocument()
+  expect(systemReads).toBe(0)
+})
+
+test('a task page containing another VM is reported as a failed read', async () => {
+  server.use(http.get('*/api/v1/admin/tasks', () => opsPage([opsTask({ vmId: uuid(999), lastError: 'Wrong VM data' })])))
+  renderAsSysAdmin(`/admin/vms/${opsVmId}?tab=operations`)
+  expect(await screen.findByText('현재 VM의 결과를 확인하지 못했어요. 다시 조회해 주세요.')).toBeInTheDocument()
+  expect(screen.queryByText(/Wrong VM data/)).not.toBeInTheDocument()
+})
+
+test('a domain reached from a VM does not open if its current VM relation differs', async () => {
+  server.use(http.get('*/api/v1/admin/domains/:domainId', () => HttpResponse.json(opsDomain({ vmId: uuid(57) }))))
+  renderAsSysAdmin(`/admin/domains?domainId=${opsDomainId}&fromVm=${opsVmId}&org=${opsOrgId}`)
+  const drawer = await screen.findByRole('dialog', { name: '도메인 상세' })
+  expect(await within(drawer).findByText('요청한 VM의 도메인 정보를 확인하지 못했어요.')).toBeInTheDocument()
+  expect(within(drawer).queryByText('exact-vm.example.test')).not.toBeInTheDocument()
+})
+
+test('an invalid VM filter never falls back to all platform mappings', async () => {
+  let portReads = 0
+  server.use(http.get('*/api/v1/admin/port-mappings', () => { portReads++; return opsPage([]) }))
+  renderAsSysAdmin('/admin/network?tab=forwardings&vmId=')
+  expect(await screen.findByText('VM ID를 확인해 주세요.')).toBeInTheDocument()
+  expect(portReads).toBe(0)
+})
+
+test.each([
+  ['tasks', '작업'],
+  ['network', '포트 매핑'],
+])('the %s drill-down rejects a VM outside its selected institution', async (page, section) => {
+  let reads = 0
+  server.use(http.get('*/api/v1/admin/tasks', () => { reads++; return opsPage([]) }),
+    http.get('*/api/v1/admin/port-mappings', () => { reads++; return opsPage([]) }))
+  renderAsSysAdmin(`/admin/${page}?vmId=${opsVmId}&org=${uuid(2)}${page === 'network' ? '&tab=forwardings' : ''}`)
+  expect(await screen.findByText(`선택한 관리 범위에서 이 VM의 ${section}을 확인할 수 없어요.`)).toBeInTheDocument()
+  expect(reads).toBe(0)
+})
 
 describe('explicit VM network policy authority', () => {
   function writeOnly(differentWorkspace = false) {

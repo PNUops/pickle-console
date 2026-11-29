@@ -130,6 +130,8 @@ function AdminDomainsContent() {
   const [page, setPage] = useState(0)
   const [message, setMessage] = useState<string | null>(null)
   const rawSelectedId = searchParams.get('domainId')
+  const rawVmReference = searchParams.get('fromVm')
+  const fromVmId = isUuid(rawVmReference) ? rawVmReference.toLowerCase() : undefined
   const selectedId = rawSelectedId && isUuid(rawSelectedId) ? rawSelectedId.toLowerCase() : rawSelectedId
   const selectedValid = !!selectedId && isUuid(selectedId)
   const selectedRef = useRef(selectedId)
@@ -143,6 +145,7 @@ function AdminDomainsContent() {
     const next = new URLSearchParams(searchParams)
     if (id) next.set('domainId', id)
     else next.delete('domainId')
+    if (id !== selectedId) next.delete('fromVm')
     setSearchParams(next, { replace: true })
   }
 
@@ -157,7 +160,9 @@ function AdminDomainsContent() {
     enabled: canReadDomains && activeTab === 'domains',
   })
   const selectedQuery = useQuery({ queryKey: ['admin', 'domains', 'detail', selectedId, { orgId: activeOrgId ?? null, reader: `${user?.id ?? 'none'}:${permissions.fingerprint}` }], queryFn: () => fetchAdminDomain(selectedId!), enabled: selectedValid && canReadDomains && activeTab === 'domains' })
-  const selectedInScope = selectedQuery.isSuccess
+  const selectedInScope = selectedQuery.isSuccess && selectedQuery.data.id === selectedId
+    && (rawVmReference === null || fromVmId != null && selectedQuery.data.vmId === fromVmId
+      && (activeOrgId == null || selectedQuery.data.orgId === activeOrgId))
   const selected = selectedInScope ? selectedQuery.data : null
   const pageTargets = (domains.data?.content ?? []).filter(canSelectDomain).map((domain) => ({
     id: domain.id,
@@ -368,11 +373,13 @@ function AdminDomainsContent() {
           {!selectedValid && <Alert variant="danger">도메인 ID를 확인해 주세요.</Alert>}
           {selectedValid && selectedQuery.isPending && <Spinner label="도메인 상세 불러오는 중" />}
           {selectedValid && selectedQuery.isError && <Alert variant="danger">{selectedQuery.error.message}</Alert>}
+          {selectedQuery.isSuccess && !selectedInScope && <Alert variant="warning">요청한 VM의 도메인 정보를 확인하지 못했어요.</Alert>}
 
           {selected && (
             <DomainDrawerContent
               key={`${selected.id}:${permissions.fingerprint}`}
               domain={selected}
+              returnToVm={fromVmId != null}
               onDone={(text) => {
                 if (!active.current || selectedRef.current !== selected.id) return
                 selectDomain(null)
@@ -399,9 +406,11 @@ function AdminDomainsContent() {
 function DomainDrawerContent({
   domain,
   onDone,
+  returnToVm,
 }: {
   domain: AdminDomainView
   onDone: (message: string) => void
+  returnToVm: boolean
 }) {
   const { activeOrgId } = useAdminScope()
   const { user } = useAuth()
@@ -418,8 +427,8 @@ function DomainDrawerContent({
   const [notice, setNotice] = useState<{ variant: 'info' | 'danger'; text: string } | null>(null)
 
   const routes = useQuery({
-    queryKey: ['admin', 'routes', 'domain-reference', domain.id, `${user?.id ?? 'none'}:${permissions.fingerprint}`],
-    queryFn: () => fetchInstitutionDomainRoute(domain.id),
+    queryKey: ['admin', 'routes', 'domain-reference', domain.id, returnToVm ? domain.vmId : null, `${user?.id ?? 'none'}:${permissions.fingerprint}`],
+    queryFn: () => fetchInstitutionDomainRoute(domain.id, returnToVm ? domain.vmId : null),
     enabled: canLoadRoutes,
   })
   const route = canLoadRoutes ? routes.data ?? null : null
@@ -445,10 +454,10 @@ function DomainDrawerContent({
             <dd className="font-medium text-neutral-900">
               {domain.vmName ?? '—'}{' '}
               <Link
-                to={adminPaths.vmDetail(domain.vmId, activeOrgId)}
+                to={adminPaths.vmDetail(domain.vmId, activeOrgId, returnToVm ? 'operations' : undefined)}
                 className="text-sm font-normal text-primary-700 hover:underline"
               >
-                상세
+                {returnToVm ? 'VM 운영 상태로 돌아가기' : '상세'}
               </Link>
               <span className="block text-xs font-normal text-neutral-500">{domain.workspaceName}</span>
             </dd>
