@@ -77,7 +77,11 @@ function VmNetworkPolicyPanelState({
 }: VmNetworkPolicyPanelProps & { resourceKey: string }) {
   const enabled = vmNetworkPolicyEnabled()
   const queryClient = useQueryClient()
-  const queryKey = ['vm-network-policy', surface, vmId] as const
+  // Administrator reads sit under the `admin` prefix so a change of administrator
+  // authority, which cancels and drops every `admin` query, discards them too.
+  const queryKey: readonly string[] = surface === 'admin'
+    ? ['admin', 'vm-network-policy', vmId]
+    : ['vm-network-policy', 'user', vmId]
   const activeResource = useRef(resourceKey)
   const [draft, setDraft] = useState<VmRuleDraft[]>([])
   const [baseRevision, setBaseRevision] = useState<number | null>(null)
@@ -93,10 +97,18 @@ function VmNetworkPolicyPanelState({
       : updateVmNetworkPolicy(vmId, body))
   const policy = useQuery({
     queryKey,
-    queryFn: loadPolicy,
+    // Revisions only grow. A read that started before a save committed can finish
+    // after it; keeping the newer cached view stops it from rolling the status and
+    // the polling decision back to the previous revision.
+    queryFn: async () => {
+      const fresh = await loadPolicy()
+      const cached = queryClient.getQueryData<VmNetworkPolicyView>(queryKey)
+      return cached && cached.revision > fresh.revision ? cached : fresh
+    },
     enabled,
     retry: false,
     refetchInterval: (query) => query.state.data?.applyState === 'PENDING'
+      && !accessLost(query.state.error ? toApiError(query.state.error, '') : null)
       ? PENDING_POLL_MS
       : false,
   })
