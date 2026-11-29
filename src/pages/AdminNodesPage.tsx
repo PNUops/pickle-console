@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchAdminNodes, updateAdminNode, type NodeSummary } from '../api/queries'
 import { toApiError } from '../api/problem'
@@ -30,6 +30,7 @@ import {
   type BadgeVariant,
 } from '../components/ui'
 import { formatMemory } from '../lib/format'
+import { isUuid } from '../lib/validation'
 
 // 차트 화면은 uPlot을 끌어오므로 해당 탭·영역을 여는 사용자에게만 로드한다.
 const NodeMetricsSection = lazy(
@@ -67,7 +68,13 @@ export function AdminNodesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const activeTab = SCREEN_TABS.some((tab) => tab.id === rawTab) ? rawTab! : 'nodes'
-  const nodes = useQuery({ queryKey: ['admin', 'nodes'], queryFn: fetchAdminNodes })
+  const rawNodeId = searchParams.get('nodeId')
+  const nodeId = isUuid(rawNodeId) ? rawNodeId.toLowerCase() : null
+  const invalidNode = rawNodeId != null && nodeId == null
+  const nodes = useQuery({ queryKey: ['admin', 'nodes'], queryFn: fetchAdminNodes, enabled: !invalidNode })
+  const visibleNodes = (nodes.data ?? []).filter((node) => nodeId == null || node.id === nodeId)
+  const unfilteredParams = new URLSearchParams(searchParams)
+  unfilteredParams.delete('nodeId')
   const [message, setMessage] = useState<string | null>(null)
   const [statusTarget, setStatusTarget] = useState<NodeSummary | null>(null)
 
@@ -86,7 +93,10 @@ export function AdminNodesPage() {
         onChange={(id) => {
           const next = new URLSearchParams(searchParams)
           if (id === 'nodes') next.delete('tab')
-          else next.set('tab', id)
+          else {
+            next.set('tab', id)
+            next.delete('nodeId')
+          }
           setSearchParams(next, { replace: true })
         }}
       />
@@ -110,15 +120,20 @@ export function AdminNodesPage() {
       </TabPanel>
 
       <TabPanel id="nodes" active={activeTab === 'nodes'} className="space-y-6">
+      {rawNodeId != null && <Link to={{ search: unfilteredParams.toString() }} className="text-sm text-primary-700 hover:underline">전체 노드 보기</Link>}
       {message && <Alert variant="info">{message}</Alert>}
+      {invalidNode && <Alert variant="danger">노드 주소를 확인해 주세요.</Alert>}
 
-      {nodes.isPending && (
+      {!invalidNode && nodes.isPending && (
         <div className="flex justify-center py-12">
           <Spinner label="노드 현황 불러오는 중" />
         </div>
       )}
       {nodes.isError && <Alert variant="danger">{nodes.error.message}</Alert>}
-      {nodes.isSuccess && (
+      {!invalidNode && nodes.isSuccess && nodeId != null && visibleNodes.length === 0 && (
+        <Alert variant="warning">선택한 노드를 찾지 못했어요.</Alert>
+      )}
+      {!invalidNode && nodes.isSuccess && (nodeId == null || visibleNodes.length > 0) && (
         <Card>
           <Table>
             <THead>
@@ -138,7 +153,7 @@ export function AdminNodesPage() {
               </TR>
             </THead>
             <TBody>
-              {nodes.data.map((node) => (
+              {visibleNodes.map((node) => (
                 <TR key={node.id}>
                   <TD className="font-medium text-neutral-900">{node.name}</TD>
                   <TD>
@@ -196,8 +211,8 @@ export function AdminNodesPage() {
 
       {/* 노드별 실측 사용량 — 노드가 하나뿐인 지금은 항상 펼쳐 둔다. 오프라인으로
           지정된 노드는 물어볼 대상이 아니므로 폴링을 걸지 않고 사실만 적는다. */}
-      {nodes.isSuccess &&
-        nodes.data.map((node) =>
+      {!invalidNode && nodes.isSuccess &&
+        visibleNodes.map((node) =>
           node.status === 'OFFLINE' ? (
             <Card key={node.id}>
               <CardHeader>

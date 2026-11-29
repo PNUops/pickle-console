@@ -51,6 +51,18 @@ function onlyNode(status: components['schemas']['NodeStatus']) {
 }
 
 describe('노드/용량', () => {
+  test.each([
+    [uuid(99999), '선택한 노드를 찾지 못했어요.'],
+    ['bad-node-id', '노드 주소를 확인해 주세요.'],
+  ])('a missing or invalid deep link does not show other nodes', async (nodeId, message) => {
+    server.use(refreshSuccessHandler('access-sys-admin', sysAdminUser))
+    renderApp(`/admin/nodes?nodeId=${nodeId}`)
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(screen.queryByText('pve1', { selector: 'td' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: '전체 노드 보기' }))
+    expect(await screen.findByText('pve1', { selector: 'td' })).toBeInTheDocument()
+  })
+
   test('노드별 상태·할당/용량·IP 풀 여유를 나열한다', async () => {
     renderNodes()
 

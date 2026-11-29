@@ -96,6 +96,7 @@ export const adminPaths = {
   vmDetail: (vmId: string, orgId?: string, tab?: 'operations') => adminPath(`/admin/vms/${vmId}${tab ? `?tab=${tab}` : ''}`, orgId),
   vmTasks: (vmId: string, orgId?: string) => adminPath(`/admin/tasks?${new URLSearchParams({ vmId })}`, orgId),
   vmPortMappings: (vmId: string, orgId?: string) => adminPath(`/admin/network?${new URLSearchParams({ tab: 'forwardings', vmId })}`, orgId),
+  nodeDetail: (nodeId: string, orgId?: string) => adminPath(`/admin/nodes?${new URLSearchParams({ nodeId })}`, orgId),
   llmKeys: (orgId?: string, workspaceId?: string | null) =>
     adminPath(
       workspaceId == null ? '/admin/llm/keys' : `/admin/llm/keys?workspaceId=${workspaceId}`,

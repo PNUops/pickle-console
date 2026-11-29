@@ -68,6 +68,13 @@ export function AdminVmOperations({ vm, orgId, system, canReadDomains }: {
       {(system || canReadDomains && workspaceId) && <div className="flex justify-end">
         <Button variant="secondary" size="sm" onClick={reload}>운영 상태 다시 조회</Button>
       </div>}
+      {system && <Card className="space-y-2 p-4 sm:p-5">
+        <h2 className="font-semibold text-neutral-900">배치 노드</h2>
+        {isUuid(vm.nodeId) && vm.nodeName ? <>
+          <Link className="font-medium text-primary-700 hover:underline" to={adminPaths.nodeDetail(vm.nodeId, orgId)}>{vm.nodeName}</Link>
+          <p className="text-xs text-neutral-500">VM에 기록된 배치 노드예요. 현재 연결 상태는 노드 화면에서 확인해 주세요.</p>
+        </> : <p className="text-sm text-neutral-500">표시할 배치 노드 정보가 없어요.</p>}
+      </Card>}
       {system && <Card className="space-y-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold text-neutral-900">최근 작업</h2>

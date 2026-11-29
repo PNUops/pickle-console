@@ -47,6 +47,20 @@ function opsDomain(overrides: Partial<AdminDomainView> = {}): AdminDomainView {
     dnsStatus: 'APPLIED', allowedWorkIds: ['vm.publication.read'], metadataVisible: true, ...overrides }
 }
 
+test('a system reader opens the exact assigned node and retains the selected institution', async () => {
+  const vm = vmStore.find((row) => row.id === opsVmId)!
+  server.use(http.get('*/api/v1/admin/vms/:vmId', () => HttpResponse.json({
+    ...vm, nodeId: uuid(2), nodeName: 'pve2',
+  })))
+  renderAsSysAdmin(`/admin/vms/${opsVmId}?org=${opsOrgId}&tab=operations`)
+  const nodeLink = await screen.findByRole('link', { name: 'pve2' })
+  expect(nodeLink).toHaveAttribute('href', `/admin/nodes?nodeId=${uuid(2)}&org=${opsOrgId}`)
+  await userEvent.click(nodeLink)
+  expect(await screen.findByText('pve2', { selector: 'td' })).toBeInTheDocument()
+  expect(screen.queryByText('pve1', { selector: 'td' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '전체 노드 보기' })).toHaveAttribute('href', `/admin/nodes?org=${opsOrgId}`)
+})
+
 test('VM operations shows exact task outcomes and separate domain and relay apply states across pages', async () => {
   const taskReads: string[] = [], portReads: string[] = [], domainPages: string[] = []
   const mapping: AdminPortMappingView = { id: uuid(882), vmId: opsVmId, relayId: uuid(1), relayName: '시험 릴레이',
@@ -106,6 +120,7 @@ test('institution readers see authorized domains without querying system tasks o
   expect(await screen.findByRole('link', { name: 'exact-vm.example.test' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: '최근 작업' })).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: '포트포워딩' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: '배치 노드' })).not.toBeInTheDocument()
   expect(systemReads).toBe(0)
 })
 
