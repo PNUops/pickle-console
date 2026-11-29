@@ -62,6 +62,13 @@ function mount(options: MountOptions = {}) {
 
 afterEach(() => vi.unstubAllEnvs())
 
+function deferred() {
+  let resolve!: (value: VmNetworkPolicyView) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<VmNetworkPolicyView>((res, rej) => { resolve = res; reject = rej })
+  return { promise, resolve, reject }
+}
+
 describe('VM network policy panel', () => {
   test('does not query or render while the consumer flag is off', async () => {
     const loadPolicy = vi.fn().mockResolvedValue(base)
@@ -142,6 +149,179 @@ describe('VM network policy panel', () => {
     await waitFor(() => expect(finishReload).toBeTypeOf('function'))
     await act(async () => finishReload?.(latest))
     await waitFor(() => expect(screen.getByLabelText('출발지 IP/CIDR')).toHaveValue('203.0.113.0/24'))
+  })
+
+  test('does not let a poll started before a save roll the saved revision back', async () => {
+    vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
+    const pending = { ...base, applyState: 'PENDING' as const }
+    let finishStalePoll: ((value: VmNetworkPolicyView) => void) | undefined
+    let loads = 0
+    const loadPolicy = vi.fn(() => {
+      loads += 1
+      if (loads === 1) return Promise.resolve(pending)
+      if (loads === 2) return new Promise<VmNetworkPolicyView>((resolve) => { finishStalePoll = resolve })
+      return Promise.resolve({ ...base, revision: 4, applyState: 'APPLIED' as const,
+        rules: [{ ...base.rules[0], peer: '198.51.100.0/24' }] })
+    })
+    const savePolicy = vi.fn().mockResolvedValue({
+      ...base, revision: 4, applyState: 'PENDING', rules: [{ ...base.rules[0], peer: '198.51.100.0/24' }],
+    })
+    const user = userEvent.setup()
+    const { client } = mount({ loadPolicy, savePolicy })
+    const peer = await screen.findByLabelText('출발지 IP/CIDR')
+    await waitFor(() => expect(finishStalePoll).toBeTypeOf('function'))
+    await user.clear(peer)
+    await user.type(peer, '198.51.100.0/24')
+    await user.click(screen.getByRole('button', { name: '통신 정책 저장' }))
+    await waitFor(() => expect(savePolicy).toHaveBeenCalledTimes(1))
+    await act(async () => finishStalePoll?.(pending))
+    await waitFor(() => expect(client.getQueryData<VmNetworkPolicyView>(['vm-network-policy', 'user', vmOne])?.revision).toBe(4))
+    expect(screen.getByLabelText('출발지 IP/CIDR')).toHaveValue('198.51.100.0/24')
+    expect(screen.queryByText(/작성 중인 규칙은 보존했어요/)).not.toBeInTheDocument()
+  })
+
+  test('ignores a stale response that resolves after the saved revision', async () => {
+    vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
+    const savePolicy = vi.fn().mockResolvedValue({
+      ...base, revision: 4, applyState: 'PENDING', rules: [{ ...base.rules[0], peer: '198.51.100.0/24' }],
+    })
+    const user = userEvent.setup()
+    const { client } = mount({ savePolicy })
+    const peer = await screen.findByLabelText('출발지 IP/CIDR')
+    await waitFor(() => expect(peer).toHaveValue(base.rules[0].peer))
+    await user.clear(peer)
+    await user.type(peer, '198.51.100.0/24')
+    await user.click(screen.getByRole('button', { name: '통신 정책 저장' }))
+    expect(await screen.findByText('반영 대기')).toBeInTheDocument()
+    await act(async () => {
+      client.setQueryData(['vm-network-policy', 'user', vmOne], base)
+      // Query observers are notified on a later tick; let that delivery happen.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(screen.getByLabelText('출발지 IP/CIDR')).toHaveValue('198.51.100.0/24')
+  })
+
+  test('keeps the saved status when a poll that started during the save returns the older revision', async () => {
+    vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
+    const polls: ReturnType<typeof deferred>[] = []
+    const loadPolicy = vi.fn()
+      .mockResolvedValueOnce({ ...base, applyState: 'PENDING' })
+      .mockImplementation(() => { const next = deferred(); polls.push(next); return next.promise })
+    const save = deferred()
+    const savePolicy = vi.fn(() => save.promise)
+    const user = userEvent.setup()
+    const { client } = mount({ loadPolicy, savePolicy })
+    await screen.findByDisplayValue('192.0.2.0/24')
+    await user.click(screen.getByRole('button', { name: '통신 정책 저장' }))
+    await waitFor(() => expect(savePolicy).toHaveBeenCalledTimes(1))
+    // A live (not cancelled) poll is in flight while the save is still out.
+    await waitFor(() => expect(client.isFetching({ queryKey: ['vm-network-policy', 'user', vmOne] })).toBe(1))
+    await act(async () => save.resolve({ ...base, revision: 4, applyState: 'PENDING' }))
+    expect(await screen.findByText('반영 대기')).toBeInTheDocument()
+    // Every poll started so far answers with the revision from before the save.
+    await act(async () => { for (const poll of polls) poll.resolve({ ...base, applyState: 'APPLIED' }) })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    expect(client.getQueryData<VmNetworkPolicyView>(['vm-network-policy', 'user', vmOne])?.revision).toBe(4)
+    expect(screen.getByText('반영 대기')).toBeInTheDocument()
+    expect(screen.queryByText('설정 확인됨')).not.toBeInTheDocument()
+  })
+
+  test('keeps administrator reads under the admin prefix so an authority change drops them', async () => {
+    vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
+    const { client } = mount({ surface: 'admin', canEdit: false })
+    await screen.findByText('설정 확인됨')
+    expect(client.getQueryData(['admin', 'vm-network-policy', vmOne])).toBeDefined()
+    expect(client.getQueryData(['vm-network-policy', 'admin', vmOne])).toBeUndefined()
+  })
+
+  test('keeps the editor and the draft when a background refresh fails', async () => {
+    vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
+    const failingPoll = deferred()
+    const nextPoll = deferred()
+    const loadPolicy = vi.fn()
+      .mockResolvedValueOnce({ ...base, applyState: 'PENDING' })
+      .mockImplementationOnce(() => failingPoll.promise)
+      .mockImplementation(() => nextPoll.promise)
+    const user = userEvent.setup()
+    mount({ loadPolicy })
+    const peer = await screen.findByLabelText('출발지 IP/CIDR')
+    await user.clear(peer)
+    await user.type(peer, '198.51.100.0/24')
+    await waitFor(() => expect(loadPolicy).toHaveBeenCalledTimes(2))
+    await act(async () => failingPoll.reject({ status: 503, code: 'SERVICE_UNAVAILABLE', title: '일시 오류', detail: '잠시 뒤 다시 시도해 주세요.' }))
+    expect(await screen.findByText('최신 상태를 확인하지 못했어요')).toBeInTheDocument()
+    expect(screen.getByLabelText('출발지 IP/CIDR')).toHaveValue('198.51.100.0/24')
+    expect(screen.getByRole('button', { name: '통신 정책 저장' })).toBeEnabled()
+    // A transient failure keeps polling; the next answer clears the warning and keeps the draft.
+    await waitFor(() => expect(loadPolicy).toHaveBeenCalledTimes(3))
+    await act(async () => nextPoll.resolve({ ...base, applyState: 'APPLIED' }))
+    await waitFor(() => expect(screen.queryByText('최신 상태를 확인하지 못했어요')).not.toBeInTheDocument())
+    expect(screen.getByLabelText('출발지 IP/CIDR')).toHaveValue('198.51.100.0/24')
+  })
+
+  test.each([
+    ['revoked grant', { status: 403, code: 'WORKSPACE_ROLE_INSUFFICIENT', title: 'VM 통신 정책을 조회할 수 없어요', detail: 'VM 열람자 이상의 접근 권한이 필요해요.' }],
+    ['masked target', { status: 404, code: 'RESOURCE_NOT_FOUND', title: '리소스를 찾을 수 없어요', detail: 'VM을 찾을 수 없어요.' }],
+    ['expired session', { status: 401, code: 'UNAUTHORIZED', title: '로그인이 필요해요', detail: '다시 로그인해 주세요.' }],
+  ])('hides the earlier rules and drops the draft when a refresh reports a %s', async (_name, problem) => {
+    vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
+    const failingPoll = deferred()
+    const loadPolicy = vi.fn()
+      .mockResolvedValueOnce({ ...base, applyState: 'PENDING' })
+      .mockImplementationOnce(() => failingPoll.promise)
+      .mockResolvedValue({ ...base, applyState: 'APPLIED' })
+    const user = userEvent.setup()
+    mount({ loadPolicy })
+    const peer = await screen.findByLabelText('출발지 IP/CIDR')
+    await user.clear(peer)
+    await user.type(peer, '198.51.100.0/24')
+    await waitFor(() => expect(loadPolicy).toHaveBeenCalledTimes(2))
+    await act(async () => failingPoll.reject(problem))
+    expect(await screen.findByText('VM 통신 정책을 불러오지 못했어요')).toBeInTheDocument()
+    expect(screen.getByText(problem.detail)).toBeInTheDocument()
+    expect(screen.queryByLabelText('출발지 IP/CIDR')).not.toBeInTheDocument()
+    expect(screen.queryByText('플랫폼 SSH 접속')).not.toBeInTheDocument()
+    expect(screen.queryByDisplayValue('198.51.100.0/24')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '통신 정책 저장' })).not.toBeInTheDocument()
+    // Polling stops once access is lost instead of asking again every interval.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(loadPolicy).toHaveBeenCalledTimes(2)
+    // Access restored: the editor starts again from the server, not from the old draft.
+    await user.click(screen.getByRole('button', { name: '다시 시도' }))
+    await waitFor(() => expect(screen.getByLabelText('출발지 IP/CIDR')).toHaveValue(base.rules[0].peer))
+  })
+
+  test('re-reads the policy after a refused save and hides the rules once read access is gone', async () => {
+    vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
+    const forbidden = { status: 403, code: 'WORKSPACE_ROLE_INSUFFICIENT', title: 'VM 통신 정책을 변경할 수 없어요', detail: 'VM 편집자 이상의 접근 권한이 필요해요.' }
+    const masked = { status: 404, code: 'RESOURCE_NOT_FOUND', title: '리소스를 찾을 수 없어요', detail: 'VM을 찾을 수 없어요.' }
+    const loadPolicy = vi.fn().mockResolvedValueOnce(base).mockRejectedValue(masked)
+    const savePolicy = vi.fn().mockRejectedValue(forbidden)
+    const user = userEvent.setup()
+    mount({ loadPolicy, savePolicy })
+    await screen.findByDisplayValue('192.0.2.0/24')
+    await user.click(screen.getByRole('button', { name: '통신 정책 저장' }))
+    expect(await screen.findByText('VM을 찾을 수 없어요.')).toBeInTheDocument()
+    expect(loadPolicy).toHaveBeenCalledTimes(2)
+    expect(screen.queryByDisplayValue('192.0.2.0/24')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '통신 정책 저장' })).not.toBeInTheDocument()
+  })
+
+  test('keeps the rules when a save is refused but read access remains', async () => {
+    vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
+    const forbidden = { status: 403, code: 'WORKSPACE_ROLE_INSUFFICIENT', title: 'VM 통신 정책을 변경할 수 없어요', detail: 'VM 편집자 이상의 접근 권한이 필요해요.' }
+    const loadPolicy = vi.fn().mockResolvedValue(base)
+    const savePolicy = vi.fn().mockRejectedValue(forbidden)
+    const user = userEvent.setup()
+    mount({ loadPolicy, savePolicy })
+    const peer = await screen.findByLabelText('출발지 IP/CIDR')
+    await waitFor(() => expect(peer).toHaveValue(base.rules[0].peer))
+    await user.clear(peer)
+    await user.type(peer, '198.51.100.0/24')
+    await user.click(screen.getByRole('button', { name: '통신 정책 저장' }))
+    expect(await screen.findByText(forbidden.detail)).toBeInTheDocument()
+    await waitFor(() => expect(loadPolicy).toHaveBeenCalledTimes(2))
+    expect(screen.getByLabelText('출발지 IP/CIDR')).toHaveValue('198.51.100.0/24')
   })
 
   test('does not apply a deferred save response after switching VMs', async () => {

@@ -17,6 +17,13 @@ import type { VmRuleDraft, VmRuleValue } from './model'
 
 const PENDING_POLL_MS = import.meta.env.MODE === 'test' ? 50 : 5_000
 const UNAVAILABLE_CODES = new Set(['VM_NETWORK_POLICY_DISABLED', 'VM_NETWORK_POLICY_UNAVAILABLE'])
+// Lost session, lost grant or a target now masked: the rules shown so far must go.
+// Anything else (network failure, 5xx) is treated as transient and keeps the draft.
+const ACCESS_LOST_STATUSES = new Set([401, 403, 404])
+
+function accessLost(error: { problem: { status: number } | null } | null): boolean {
+  return !!error?.problem && ACCESS_LOST_STATUSES.has(error.problem.status)
+}
 
 interface VmNetworkPolicyPanelProps {
   vmId: string
@@ -70,7 +77,11 @@ function VmNetworkPolicyPanelState({
 }: VmNetworkPolicyPanelProps & { resourceKey: string }) {
   const enabled = vmNetworkPolicyEnabled()
   const queryClient = useQueryClient()
-  const queryKey = ['vm-network-policy', surface, vmId] as const
+  // Administrator reads sit under the `admin` prefix so a change of administrator
+  // authority, which cancels and drops every `admin` query, discards them too.
+  const queryKey: readonly string[] = surface === 'admin'
+    ? ['admin', 'vm-network-policy', vmId]
+    : ['vm-network-policy', 'user', vmId]
   const activeResource = useRef(resourceKey)
   const [draft, setDraft] = useState<VmRuleDraft[]>([])
   const [baseRevision, setBaseRevision] = useState<number | null>(null)
@@ -86,10 +97,18 @@ function VmNetworkPolicyPanelState({
       : updateVmNetworkPolicy(vmId, body))
   const policy = useQuery({
     queryKey,
-    queryFn: loadPolicy,
+    // Revisions only grow. A read that started before a save committed can finish
+    // after it; keeping the newer cached view stops it from rolling the status and
+    // the polling decision back to the previous revision.
+    queryFn: async () => {
+      const fresh = await loadPolicy()
+      const cached = queryClient.getQueryData<VmNetworkPolicyView>(queryKey)
+      return cached && cached.revision > fresh.revision ? cached : fresh
+    },
     enabled,
     retry: false,
     refetchInterval: (query) => query.state.data?.applyState === 'PENDING'
+      && !accessLost(query.state.error ? toApiError(query.state.error, '') : null)
       ? PENDING_POLL_MS
       : false,
   })
@@ -97,6 +116,7 @@ function VmNetworkPolicyPanelState({
     ? toApiError(policy.error, 'VM 통신 정책을 불러오지 못했어요.')
     : null
   const unavailable = !!policyError && UNAVAILABLE_CODES.has(policyError.code ?? '')
+  const lostAccess = accessLost(policyError)
   const inactive = policy.data?.applyState === 'INACTIVE'
 
   useEffect(() => {
@@ -105,16 +125,19 @@ function VmNetworkPolicyPanelState({
   }, [resourceKey])
 
   useEffect(() => {
-    if (enabled && !unavailable && !inactive) return
+    if (enabled && !unavailable && !inactive && !lostAccess) return
     setDraft([])
     setBaseRevision(null)
     setDirty(false)
     setConflict(false)
     setSaveError(undefined)
-  }, [enabled, unavailable, inactive])
+  }, [enabled, unavailable, inactive, lostAccess])
 
   useEffect(() => {
     if (!policy.data || policy.data.applyState === 'INACTIVE') return
+    // Revisions only grow. A response older than the revision already shown is a
+    // fetch that started before a save or reload and must not roll the editor back.
+    if (baseRevision != null && policy.data.revision < baseRevision) return
     if (dirty) {
       if (baseRevision != null && policy.data.revision !== baseRevision) {
         setConflict(true)
@@ -127,6 +150,8 @@ function VmNetworkPolicyPanelState({
   }, [policy.data, dirty, baseRevision])
 
   const save = useMutation({
+    // A poll already in flight would otherwise land after the save and overwrite it.
+    onMutate: () => queryClient.cancelQueries({ queryKey }),
     mutationFn: (rules: VmRuleValue[]) => {
       if (baseRevision == null) throw new Error('정책의 현재 버전을 확인하지 못했어요.')
       const body = { expectedRevision: baseRevision, rules: toRequestRules(rules) }
@@ -150,6 +175,8 @@ function VmNetworkPolicyPanelState({
     onError: (failure) => {
       if (activeResource.current !== resourceKey) return
       const error = toApiError(failure, 'VM 통신 정책을 저장하지 못했어요.')
+      // A refused save may mean the grant is gone; re-read so access loss hides the rules.
+      if (accessLost(error)) void queryClient.invalidateQueries({ queryKey })
       if (error.code === 'VM_NETWORK_POLICY_REVISION_CONFLICT') {
         setConflict(true)
         setSaveError('다른 변경이 먼저 저장됐어요. 작성 중인 규칙은 보존했어요. 최신 정책을 불러와 다시 확인해 주세요.')
@@ -161,7 +188,7 @@ function VmNetworkPolicyPanelState({
 
   if (!enabled || unavailable || inactive) return null
   if (policy.isPending) return <Spinner label="VM 통신 정책 불러오는 중" />
-  if (policyError) {
+  if (policyError && (!policy.data || lostAccess)) {
     return (
       <Alert variant="danger" title="VM 통신 정책을 불러오지 못했어요">
         <p>{policyError.message}</p>
@@ -183,6 +210,14 @@ function VmNetworkPolicyPanelState({
         </div>
         <VmPolicyStatus policy={policyValue} />
       </div>
+      {policyError && !lostAccess && (
+        <Alert variant="warning" title="최신 상태를 확인하지 못했어요">
+          <p>{policyError.message}</p>
+          <Button variant="secondary" size="sm" onClick={() => void policy.refetch()}>
+            다시 확인
+          </Button>
+        </Alert>
+      )}
       {saveError && <Alert variant="danger">{saveError}</Alert>}
       {conflict && (
         <Button
@@ -191,6 +226,7 @@ function VmNetworkPolicyPanelState({
           onClick={async () => {
             const currentResource = resourceKey
             try {
+              await queryClient.cancelQueries({ queryKey })
               const latest = await loadPolicy()
               if (activeResource.current !== currentResource) return
               queryClient.setQueryData(queryKey, latest)
@@ -201,7 +237,9 @@ function VmNetworkPolicyPanelState({
               setSaveError(undefined)
             } catch (failure) {
               if (activeResource.current !== currentResource) return
-              setSaveError(toApiError(failure, '최신 VM 통신 정책을 불러오지 못했어요.').message)
+              const error = toApiError(failure, '최신 VM 통신 정책을 불러오지 못했어요.')
+              if (accessLost(error)) void queryClient.invalidateQueries({ queryKey })
+              setSaveError(error.message)
             }
           }}
         >
