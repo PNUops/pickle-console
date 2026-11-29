@@ -93,7 +93,10 @@ export const adminPaths = {
       workspaceId == null ? '/admin/vms' : `/admin/vms?workspaceId=${workspaceId}`,
       orgId,
     ),
-  vmDetail: (vmId: string, orgId?: string) => adminPath(`/admin/vms/${vmId}`, orgId),
+  vmDetail: (vmId: string, orgId?: string, tab?: 'operations') => adminPath(`/admin/vms/${vmId}${tab ? `?tab=${tab}` : ''}`, orgId),
+  vmTasks: (vmId: string, orgId?: string) => adminPath(`/admin/tasks?${new URLSearchParams({ vmId })}`, orgId),
+  vmPortMappings: (vmId: string, orgId?: string) => adminPath(`/admin/network?${new URLSearchParams({ tab: 'forwardings', vmId })}`, orgId),
+  nodeDetail: (nodeId: string, orgId?: string) => adminPath(`/admin/nodes?${new URLSearchParams({ nodeId })}`, orgId),
   llmKeys: (orgId?: string, workspaceId?: string | null) =>
     adminPath(
       workspaceId == null ? '/admin/llm/keys' : `/admin/llm/keys?workspaceId=${workspaceId}`,
@@ -110,7 +113,7 @@ export const adminPaths = {
   bulkOperation: (family: BulkFamily, operationId: string, orgId?: string, previewId?: string) => adminPath(`/admin/bulk/${family}?${new URLSearchParams({ operationId, ...(previewId ? { previewId } : {}) })}`, orgId),
   bulkReceipt: (operationId: string, orgId?: string) => adminPath(`/admin/bulk/operations/${operationId}`, orgId),
   domains: (orgId?: string, workspaceId?: string) => adminPath(workspaceId ? `/admin/domains?workspaceId=${workspaceId}` : '/admin/domains', orgId),
-  domainDetail: (id: string, orgId?: string) => adminPath(`/admin/domains?domainId=${id}`, orgId),
+  domainDetail: (id: string, orgId?: string, fromVmId?: string) => adminPath(`/admin/domains?${new URLSearchParams({ domainId: id, ...(fromVmId ? { fromVm: fromVmId } : {}) })}`, orgId),
   gpus: (orgId?: string, workspaceId?: string) => adminPath(workspaceId ? `/admin/gpus?workspaceId=${workspaceId}` : '/admin/gpus', orgId),
   gpuDetail: (allocationId: string, orgId?: string) => adminPath(`/admin/gpus/${allocationId}`, orgId),
   llmUsage: (orgId?: string, workspaceId?: string | null, days?: 7 | 30 | 90) => {

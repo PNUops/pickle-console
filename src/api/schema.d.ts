@@ -11265,6 +11265,13 @@ export interface components {
             name: string;
             /**
              * Format: uuid
+             * @description VM에 기록된 배치 노드의 공개 ID예요. 관리자 VM 상세의 시스템 조회 역할에만 제공하며, 삭제된 VM이나 노드가 없으면 null이에요.
+             */
+            nodeId?: string | null;
+            /** @description nodeId에 해당하는 노드 이름이에요. 실시간 실행 위치나 연결 상태를 확인한 값은 아니에요. */
+            nodeName?: string | null;
+            /**
+             * Format: uuid
              * @description 소속 기관이며, 해당 행이 사라졌거나 조회 업무 없이 명령 결과만 확인하면 null이에요.
              */
             orgId?: string | null;
