@@ -20,6 +20,8 @@ import {
   parseReportDays,
   periodLabel,
   studentStatus,
+  attentionGroups,
+  type AttentionGroup,
 } from '../components/course-report/course-report-format'
 import {
   Alert,
@@ -81,9 +83,8 @@ export function AdminCourseReportDetailPage() {
 function Report({ data, onDays }: { data: AdminCourseReport; onDays: (days: 7 | 30 | 90) => void }) {
   const { totals } = data
   const people = data.students.filter((student) => student.userId != null)
-  const attention = data.students
-    .map((student) => ({ student, status: studentStatus(student) }))
-    .filter((row) => row.status.attention != null)
+  const groups = attentionGroups(data.students)
+  const attentionCount = groups.reduce((total, group) => total + group.names.length, 0)
   const topRequests = Math.max(1, ...data.students.map((student) => student.requests))
   return (
     <>
@@ -101,7 +102,7 @@ function Report({ data, onDays }: { data: AdminCourseReport; onDays: (days: 7 | 
             <strong>{formatCount(totals.activeStudents)}명</strong>이 AI를 사용했어요. AI 요청은 모두{' '}
             <strong>{formatCount(totals.requests)}회</strong>
             {data.financeVisible && <>, 비용은 <strong>{formatWon(totals.costUsd)}</strong></>}이에요.
-            {attention.length > 0 && <> 확인이 필요한 학생이 <strong>{attention.length}명</strong> 있어요.</>}
+            {attentionCount > 0 && <> 확인이 필요한 학생이 <strong>{attentionCount}명</strong> 있어요.</>}
           </p>
           <p className="type-caption mt-1 text-foreground-muted">{data.from} ~ {data.to} (한국 시간 기준)</p>
         </CardContent>
@@ -128,23 +129,10 @@ function Report({ data, onDays }: { data: AdminCourseReport; onDays: (days: 7 | 
 
       <DailyCard daily={data.daily} />
 
-      {attention.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>확인이 필요한 학생</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-2">
-              {attention.map(({ student, status }) => (
-                <li key={student.userId ?? 'unowned'} className="flex flex-wrap items-center gap-2 text-sm">
-                  <Badge variant={status.variant}>{status.label}</Badge>
-                  <span className="font-medium text-foreground-primary">{student.name ?? '소유자 없음'}</span>
-                  <span className="text-foreground-secondary">{status.attention}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+      {groups.length > 0 && (
+        <section aria-label="확인이 필요한 학생" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {groups.map((group) => <AttentionCard key={group.key} group={group} />)}
+        </section>
       )}
 
       <Card>
@@ -187,6 +175,30 @@ function Report({ data, onDays }: { data: AdminCourseReport; onDays: (days: 7 | 
       </Card>
 
     </>
+  )
+}
+
+const ATTENTION_TONES: Record<AttentionGroup['tone'], { card: string; count: string }> = {
+  danger: { card: 'border-danger-200', count: 'text-danger-600' },
+  warning: { card: 'border-warning-200', count: 'text-warning-800' },
+  neutral: { card: '', count: 'text-foreground-primary' },
+}
+
+function AttentionCard({ group }: { group: AttentionGroup }) {
+  const tone = ATTENTION_TONES[group.tone]
+  return (
+    <Card className={tone.card}>
+      <div className="px-5 py-4">
+        <h2 className="text-xs font-medium text-foreground-muted">{group.title}</h2>
+        <div className={'mt-1 text-2xl font-bold ' + tone.count}>{group.names.length}명</div>
+        <div className="text-xs text-foreground-secondary">{group.action}</div>
+        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={`${group.title} 학생`}>
+          {group.names.map((name, index) => (
+            <li key={`${name}-${index}`} className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-sm text-foreground-primary">{name}</li>
+          ))}
+        </ul>
+      </div>
+    </Card>
   )
 }
 

@@ -66,30 +66,49 @@ export function creditRatio(student: Pick<AdminCourseReportStudent, 'creditLimit
   return Math.min(1, Math.max(0, (student.creditUsage ?? 0) / student.creditLimit))
 }
 
+export type AttentionKey = 'quota' | 'budget' | 'idle' | 'unowned'
+
 export interface StudentStatus {
   label: string
   variant: BadgeVariant
-  /** 확인이 필요한 상태면 그 이유. 정상이면 null. */
-  attention: string | null
+  /** 관리자가 손봐야 하는 상태면 그 묶음. 정상이면 null. */
+  attention: AttentionKey | null
 }
 
 /** 학생 한 줄의 상태. 가장 급한 것 하나만 고른다. */
 export function studentStatus(student: AdminCourseReportStudent): StudentStatus {
-  if (student.userId == null) {
-    return { label: '소유자 없음', variant: 'neutral', attention: '소유자가 정해지지 않은 키나 서버가 있어요.' }
-  }
-  if (student.quotaExhausted) {
-    return { label: '오늘 한도 도달', variant: 'danger', attention: '오늘 쓸 수 있는 AI 사용량을 다 썼어요. 한도를 늘릴지 정해 주세요.' }
-  }
+  if (student.userId == null) return { label: '소유자 없음', variant: 'neutral', attention: 'unowned' }
+  if (student.quotaExhausted) return { label: '오늘 한도 도달', variant: 'danger', attention: 'quota' }
   const ratio = creditRatio(student)
-  if (ratio != null && ratio >= 0.8) {
-    return { label: '예산 거의 소진', variant: 'warning', attention: `유료 모델 예산의 ${Math.round(ratio * 100)}%를 썼어요.` }
-  }
-  if (student.activeKeyCount > 0 && student.requests === 0) {
-    return { label: '이번 기간 미사용', variant: 'neutral', attention: '키를 받았지만 이번 기간에 한 번도 쓰지 않았어요.' }
-  }
-  if (student.keyCount === 0 && student.vmCount > 0) {
-    return { label: '서버만 사용', variant: 'info', attention: null }
-  }
+  if (ratio != null && ratio >= 0.8) return { label: '예산 거의 소진', variant: 'warning', attention: 'budget' }
+  if (student.activeKeyCount > 0 && student.requests === 0) return { label: '이번 기간 미사용', variant: 'neutral', attention: 'idle' }
+  if (student.keyCount === 0 && student.vmCount > 0) return { label: '서버만 사용', variant: 'info', attention: null }
   return { label: '정상', variant: 'success', attention: null }
+}
+
+export interface AttentionGroup {
+  key: AttentionKey
+  title: string
+  /** 관리자가 할 일. 짧게. */
+  action: string
+  tone: 'danger' | 'warning' | 'neutral'
+  names: string[]
+}
+
+const ATTENTION_ORDER: readonly Omit<AttentionGroup, 'names'>[] = [
+  { key: 'quota', title: '오늘 한도 도달', action: '한도 늘리기 검토', tone: 'danger' },
+  { key: 'budget', title: '예산 80% 이상', action: '예산 추가 검토', tone: 'warning' },
+  { key: 'idle', title: '이번 기간 미사용', action: '키 회수 검토', tone: 'neutral' },
+  { key: 'unowned', title: '소유자 없음', action: '소유자 지정', tone: 'neutral' },
+]
+
+/** 확인이 필요한 학생을 상태별로 묶는다. 비어 있는 묶음은 빠진다. */
+export function attentionGroups(students: AdminCourseReportStudent[]): AttentionGroup[] {
+  const names = new Map<AttentionKey, string[]>()
+  for (const student of students) {
+    const key = studentStatus(student).attention
+    if (key == null) continue
+    names.set(key, [...(names.get(key) ?? []), student.name ?? '이름 없음'])
+  }
+  return ATTENTION_ORDER.filter((group) => names.has(group.key)).map((group) => ({ ...group, names: names.get(group.key)! }))
 }

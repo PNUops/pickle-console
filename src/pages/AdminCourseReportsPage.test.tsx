@@ -6,7 +6,7 @@ import { orgAdminUser, refreshSuccessHandler, regularUser } from '../test/msw/ha
 import { AGENTIC_COURSE_ID, courseReportFixture, courseReportListFixture } from '../test/msw/handlers/course-reports'
 import { server } from '../test/msw/server'
 import { currentPath, renderApp } from '../test/render'
-import { formatWon, lastUsedLabel, studentStatus } from '../components/course-report/course-report-format'
+import { attentionGroups, formatWon, lastUsedLabel, studentStatus } from '../components/course-report/course-report-format'
 
 describe('수업 리포트', () => {
   test('기관 관리자는 메뉴에서 수업 목록을 열고 카드로 상세에 들어가요', async () => {
@@ -24,11 +24,11 @@ describe('수업 리포트', () => {
     expect(await screen.findByRole('heading', { name: '에이전틱AI프로젝트' })).toBeInTheDocument()
     expect(screen.getByText(/확인이 필요한 학생이/)).toBeInTheDocument()
 
-    const attention = screen.getAllByRole('list').find((list) => within(list).queryByText('최유나'))!
-    expect(within(attention).getByText('최유나')).toBeInTheDocument()
-    expect(within(attention).getByText('오늘 한도 도달')).toBeInTheDocument()
-    expect(within(attention).getByText('김서윤')).toBeInTheDocument()
-    expect(within(attention).getByText('예산 거의 소진')).toBeInTheDocument()
+    const cards = screen.getByRole('region', { name: '확인이 필요한 학생' })
+    expect(within(within(cards).getByRole('list', { name: '오늘 한도 도달 학생' })).getByText('최유나')).toBeInTheDocument()
+    expect(within(within(cards).getByRole('list', { name: '예산 80% 이상 학생' })).getByText('김서윤')).toBeInTheDocument()
+    expect(within(within(cards).getByRole('list', { name: '이번 기간 미사용 학생' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(cards).queryByRole('list', { name: '소유자 없음 학생' })).not.toBeInTheDocument()
 
     const table = screen.getByRole('columnheader', { name: '순위' }).closest('table')!
     const rows = within(table).getAllByRole('row')
@@ -98,5 +98,15 @@ describe('수업 리포트 표기', () => {
     expect(studentStatus({ ...base, creditUsage: 1, keyCount: 0, activeKeyCount: 0, vmCount: 1 }).label).toBe('서버만 사용')
     expect(studentStatus({ ...base, userId: null }).label).toBe('소유자 없음')
     expect(studentStatus({ ...base, creditUsage: 1 }).label).toBe('정상')
+  })
+
+  test('확인 카드는 비어 있는 묶음을 빼고 정해진 순서로 나와요', () => {
+    const base = courseReportFixture(AGENTIC_COURSE_ID)!.students[0]
+    const groups = attentionGroups([
+      { ...base, name: '가', creditUsage: 1, requests: 0 },
+      { ...base, name: '나', quotaExhausted: true },
+      { ...base, name: '다', creditUsage: 1 },
+    ])
+    expect(groups.map((group) => [group.title, group.names])).toEqual([['오늘 한도 도달', ['나']], ['이번 기간 미사용', ['가']]])
   })
 })
