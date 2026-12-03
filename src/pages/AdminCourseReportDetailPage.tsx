@@ -16,7 +16,6 @@ import {
   formatTokens,
   formatUsd,
   formatWon,
-  KRW_PER_USD,
   lastUsedLabel,
   parseReportDays,
   periodLabel,
@@ -187,17 +186,6 @@ function Report({ data, onDays }: { data: AdminCourseReport; onDays: (days: 7 | 
         )}
       </Card>
 
-      <Card>
-        <CardContent className="p-5">
-          <h2 className="text-sm font-semibold text-foreground-primary">용어 풀이</h2>
-          <ul className="type-caption mt-2 list-disc space-y-1 pl-5 text-foreground-secondary">
-            <li>AI 요청 1회는 학생이 AI에게 질문 하나를 보내고 답 하나를 받은 것이에요.</li>
-            <li>토큰은 AI가 읽고 쓴 글자량을 세는 단위예요. 한글 한 글자가 대략 1~2토큰이에요.</li>
-            <li>비용은 1달러를 {formatCount(KRW_PER_USD)}원으로 어림해 원화로 바꾼 값이에요. 학교 자체 모델은 비용이 들지 않아요.</li>
-            <li>유료 모델 예산은 학생마다 정해 둔 외부 유료 AI 사용 한도예요.</li>
-          </ul>
-        </CardContent>
-      </Card>
     </>
   )
 }
