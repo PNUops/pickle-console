@@ -240,6 +240,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/course-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 교과 워크스페이스 사용 리포트 목록
+         * @description 권한 범위의 교과 워크스페이스마다 기간 LLM 사용량과 학생 수, VM 현황을 한 줄로 읽어요. LLM 사용량 화면과 같은 키 범위를 따르고, 모든 키의 금액을 볼 수 있을 때만 금액을 채워요.
+         */
+        get: operations["listAdminCourseReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/course-reports/{workspaceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 교과 워크스페이스 사용 리포트
+         * @description 교과 워크스페이스 하나의 기간 합계와 일별 추이, 학생별 LLM 사용량과 한도, 보유 VM을 읽어요. 학생은 키와 VM의 소유자 기준이에요.
+         */
+        get: operations["getAdminCourseReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/domain-roots": {
         parameters: {
             query?: never;
@@ -5072,6 +5112,41 @@ export interface components {
             scope: string;
             status: components["schemas"]["CertificateStatus"];
         };
+        AdminCourseReportListResponse: {
+            courses: components["schemas"]["CourseReportSummary"][];
+            /** Format: int32 */
+            days: number;
+            /** @description 모든 키의 금액을 볼 수 있을 때만 true. false면 금액 필드는 모두 null이에요. */
+            financeVisible: boolean;
+            /** Format: date */
+            from: string;
+            /** Format: date-time */
+            generatedAt: string;
+            timezone: string;
+            /** Format: date */
+            to: string;
+        };
+        AdminCourseReportResponse: {
+            daily: components["schemas"]["CourseReportDay"][];
+            /** Format: int32 */
+            days: number;
+            /** @description 모든 키의 금액을 볼 수 있을 때만 true. false면 금액 필드는 모두 null이에요. */
+            financeVisible: boolean;
+            /** Format: date */
+            from: string;
+            /** Format: date-time */
+            generatedAt: string;
+            name: string;
+            ownerNames: string[];
+            /** @description 기간 사용량이 많은 순. 소유자가 없는 키와 VM은 userId가 null인 한 줄로 모여요. */
+            students: components["schemas"]["CourseReportStudent"][];
+            timezone: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["CourseReportTotals"];
+            /** Format: uuid */
+            workspaceId: string;
+        };
         AdminDomainRootView: {
             allowedWorkIds: string[];
             /** @description true면 이 루트 아래 이름 신청이 접수와 동시에 승인돼요. false면 승인이 필요해요. 이 정책은 외부 도메인 발급에만 적용하고 VM 서브도메인 공개에는 적용하지 않아요. */
@@ -6627,6 +6702,120 @@ export interface components {
             docType: components["schemas"]["TermsDocType"];
             /** Format: int32 */
             version: number;
+        };
+        CourseReportDay: {
+            costUsd?: number | null;
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: int64 */
+            requests: number;
+        };
+        CourseReportStudent: {
+            /** Format: int32 */
+            activeKeyCount: number;
+            costUsd?: number | null;
+            creditLimit?: number | null;
+            creditUsage?: number | null;
+            /**
+             * Format: int64
+             * @description 사용 중인 키 중 가장 낮은 일일 토큰 한도. 한도가 없으면 null
+             */
+            dailyTokens?: number | null;
+            /** Format: int64 */
+            diskGb: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int32 */
+            keyCount: number;
+            /** Format: date */
+            lastUsedDay?: string | null;
+            /** Format: int64 */
+            memoryMb: number;
+            name?: string | null;
+            /** Format: int64 */
+            outputTokens: number;
+            /** @description 사용 중인 키 하나라도 오늘 토큰 한도에 닿았으면 true */
+            quotaExhausted: boolean;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int32 */
+            runningVmCount: number;
+            /**
+             * Format: uuid
+             * @description 소유자가 없는 키와 VM을 모은 줄이면 null
+             */
+            userId?: string | null;
+            /** Format: int64 */
+            vcpu: number;
+            /** Format: int32 */
+            vmCount: number;
+        };
+        CourseReportSummary: {
+            /**
+             * Format: int64
+             * @description 기간 안에 LLM을 한 번 이상 쓴 학생 수
+             */
+            activeStudents: number;
+            /** @description 기간 안 요청별 보고 금액(USD) 합계. 금액을 볼 수 없으면 null */
+            costUsd?: number | null;
+            /** Format: int64 */
+            inputTokens: number;
+            /**
+             * Format: date
+             * @description 마지막으로 LLM을 쓴 날(KST). 기록이 없으면 null
+             */
+            lastUsedDay?: string | null;
+            /** Format: int64 */
+            memoryMb: number;
+            name: string;
+            /** Format: int64 */
+            outputTokens: number;
+            /** @description 워크스페이스 소유자(담당 교수 등) 이름 */
+            ownerNames: string[];
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            runningVmCount: number;
+            /**
+             * Format: int64
+             * @description LLM 키나 VM을 가진 학생 수
+             */
+            students: number;
+            /** Format: int64 */
+            vcpu: number;
+            /** Format: int64 */
+            vmCount: number;
+            /** Format: uuid */
+            workspaceId: string;
+        };
+        CourseReportTotals: {
+            /** Format: int64 */
+            activeStudents: number;
+            costUsd?: number | null;
+            /** @description 사용 중인 키의 유료 모델 한도(USD) 합계 */
+            creditLimit?: number | null;
+            /** @description 사용 중인 키의 유료 모델 누적 사용(USD) 합계 */
+            creditUsage?: number | null;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            memoryMb: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            runningVmCount: number;
+            /** Format: int64 */
+            students: number;
+            /** Format: int64 */
+            vcpu: number;
+            /** Format: int64 */
+            vmCount: number;
         };
         /** @enum {string} */
         CreatableWorkspaceKind: "PROJECT" | "COURSE" | "PROGRAM" | "LAB" | "CLUB" | "COMPETITION" | "STUDY";
@@ -12266,6 +12455,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseAdminCertificateView"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAdminCourseReports: {
+        parameters: {
+            query?: {
+                /** @description 조회할 기관이에요. 기관 계층에서는 맡은 기관만 지정할 수 있어요. */
+                orgId?: string;
+                /** @description 조회 기간. 7, 30, 90 중 하나 */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminCourseReportListResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAdminCourseReport: {
+        parameters: {
+            query?: {
+                /** @description 조회할 기관이에요. 기관 계층에서는 맡은 기관만 지정할 수 있어요. */
+                orgId?: string;
+                /** @description 조회 기간. 7, 30, 90 중 하나 */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminCourseReportResponse"];
                 };
             };
             /** @description 오류: 상태 코드와 무관하게 Problem 형태 */

@@ -102,6 +102,8 @@ export const adminPaths = {
       workspaceId == null ? '/admin/llm/keys' : `/admin/llm/keys?workspaceId=${workspaceId}`,
       orgId,
     ),
+  courseReports: (orgId?: string, days?: number) => adminPath(days && days !== 7 ? `/admin/course-reports?days=${days}` : '/admin/course-reports', orgId),
+  courseReport: (workspaceId: string, orgId?: string, days?: number) => adminPath(`/admin/course-reports/${workspaceId}${days && days !== 7 ? `?days=${days}` : ''}`, orgId),
   llmKeyDetail: (keyId: string, orgId?: string) =>
     adminPath(`/admin/llm/keys/${keyId}`, orgId),
   // Bulk change screens: reached from a list's selection toolbar with the
