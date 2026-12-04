@@ -669,6 +669,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/live-usage/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 실시간 현황 최근 LLM 요청
+         * @description 한 사람이 한 워크스페이스에서 최근 60분 동안 보낸 LLM 요청을 최근 것부터 최대 30건 읽어요. userId를 비우면 소유자가 없는 키의 요청이에요. LLM 사용량 화면과 같은 키 범위를 따라요.
+         */
+        get: operations["listAdminLiveRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live-usage/vms/{vmId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 실시간 현황 VM 1시간 사용량
+         * @description 실시간 현황에서 고른 VM의 최근 1시간 CPU, 메모리, 네트워크, 디스크 사용량이에요. 실시간 현황과 같은 권한과 VM 조회 범위를 따라요. 하이퍼바이저에 물어볼 수 없으면 503이에요.
+         */
+        get: operations["getAdminLiveVmMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/llm/accounts": {
         parameters: {
             query?: never;
@@ -5235,6 +5275,16 @@ export interface components {
         };
         /** @enum {string} */
         AdminGlobalRole: "USER" | "SYS_VIEWER" | "SYS_MANAGER" | "SYS_ADMIN";
+        /** @description 한 사람이 한 워크스페이스에서 최근 60분 동안 보낸 LLM 요청. 최근 것부터 최대 30건이에요. */
+        AdminLiveRequestsResponse: {
+            /**
+             * Format: date-time
+             * @description 응답을 만든 시각
+             */
+            generatedAt: string;
+            /** @description 끝난 요청. 최근 것부터 */
+            requests: components["schemas"]["LiveRequest"][];
+        };
         /** @description 관리자 실시간 현황. 최근 LLM 요청과 지금 켜져 있는 VM의 사용률이에요. LLM 요청은 끝난 뒤에 기록되므로 진행 중인 요청은 끝날 때 나타나요. */
         AdminLiveUsageResponse: {
             /**
@@ -7986,6 +8036,37 @@ export interface components {
              * @description 성공한 요청 수
              */
             succeeded: number;
+        };
+        /** @description 끝난 LLM 요청 한 건 */
+        LiveRequest: {
+            /** @description 실패 종류. 성공이면 null */
+            errorType?: string | null;
+            /**
+             * Format: int64
+             * @description 입력 토큰
+             */
+            inputTokens: number;
+            /** @description 요청에 쓴 키 이름 */
+            keyName: string;
+            /**
+             * Format: int64
+             * @description 응답 시간(ms)
+             */
+            latencyMs: number;
+            /** @description 요청한 공개 모델 이름. 모르면 null */
+            model?: string | null;
+            /**
+             * Format: int64
+             * @description 출력 토큰
+             */
+            outputTokens: number;
+            /**
+             * Format: date-time
+             * @description 요청 시각
+             */
+            requestedAt: string;
+            /** @description 결과. OK, RATE_LIMITED, 그 밖의 값은 실패 */
+            status: string;
         };
         /** @description 켜져 있는 VM 하나의 현재 사용률 */
         LiveVm: {
@@ -13510,6 +13591,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AdminLiveUsageResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAdminLiveRequests: {
+        parameters: {
+            query: {
+                /** @description 워크스페이스 */
+                workspaceId: string;
+                /** @description 키 소유자. 비우면 소유자가 없는 키예요. */
+                userId?: string;
+                /** @description 조회할 기관이에요. 기관 계층에서는 맡은 기관만 지정할 수 있어요. */
+                orgId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminLiveRequestsResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAdminLiveVmMetrics: {
+        parameters: {
+            query?: {
+                /** @description 조회할 기관이에요. 기관 계층에서는 맡은 기관만 지정할 수 있어요. */
+                orgId?: string;
+            };
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VmMetricsResponse"];
                 };
             };
             /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
