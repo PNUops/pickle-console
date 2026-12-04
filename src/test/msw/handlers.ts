@@ -31,6 +31,7 @@ import { llmObservabilityHandlers } from './handlers/llm-observability'
 import { llmCapacityHandlers } from './handlers/llm-capacity'
 import { llmAdminUsageHandlers } from './handlers/llm-admin-usage'
 import { llmPerformanceHandlers } from './handlers/llm-performance'
+import { courseReportHandlers } from './handlers/course-reports'
 import { performanceOverviewHandlers } from './handlers/performance-overview'
 import { openRouterAccountHandlers } from './handlers/openrouter-accounts'
 import { metricsHandlers } from './handlers/metrics'
@@ -50,6 +51,7 @@ import { vmNetworkPolicyHandlers } from './handlers/vm-network-policy'
 
 /** Add feature API mock handlers here (or compose them from feature modules). */
 export const handlers: RequestHandler[] = [
+  ...courseReportHandlers,
   ...resourceDeadlineHandlers,
   ...accessSupportHandlers,
   ...orgOperationHandlers,

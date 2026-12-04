@@ -7,6 +7,7 @@ import {
   Desktop24Regular,
   DocumentCheckmark24Regular,
   Globe24Regular,
+  HatGraduation24Regular,
   Home24Regular,
   Key24Regular,
   Megaphone24Regular,
@@ -75,6 +76,11 @@ export function AdminLayout() {
           to: path('/admin/llm/usage'),
           label: 'LLM 사용량',
           icon: <DataUsage24Regular className={iconClass} />,
+        },
+        {
+          to: path('/admin/course-reports'),
+          label: '수업 리포트',
+          icon: <HatGraduation24Regular className={iconClass} />,
         },
         { to: path('/admin/llm/models'), label: 'LLM 모델과 가격', icon: <Key24Regular className={iconClass} /> },
         {
