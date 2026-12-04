@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, test } from 'vitest'
 import { orgAdminUser, refreshSuccessHandler, regularUser } from '../test/msw/handlers/auth'
@@ -8,28 +9,53 @@ import { currentPath, renderApp } from '../test/render'
 import { agoLabel, uptimeLabel, usageTone } from '../components/live-usage/live-format'
 
 describe('실시간 현황', () => {
-  test('기관 관리자는 메뉴에서 열고 최근 요청과 바쁜 서버를 봐요', async () => {
+  test('기관 관리자는 메뉴에서 열고 상태와 많이 쓰는 사람, 바쁜 서버를 봐요', async () => {
     server.use(refreshSuccessHandler('access-org-admin', orgAdminUser))
     renderApp('/admin/live-usage')
     const nav = (await screen.findAllByRole('navigation', { name: '관리자 메뉴' }))[0]
     expect(within(nav).getByRole('link', { name: '실시간 현황' })).toBeInTheDocument()
 
     expect(await screen.findByRole('heading', { name: '지금 쓰는 사람' })).toBeInTheDocument()
+    expect(screen.getByText('LIVE')).toBeInTheDocument()
+    expect(screen.getByText('바쁜 서버 2대')).toBeInTheDocument()
     expect(screen.getByText('LLM 지금 처리 중')).toBeInTheDocument()
-    expect(screen.getByText('5건')).toBeInTheDocument()
-    expect(screen.getByText('9 / 14대')).toBeInTheDocument()
+    expect(screen.getByText('/ 14대')).toBeInTheDocument()
 
-    const consumers = screen.getByRole('table', { name: '최근 15분 많이 쓴 사람' })
-    const first = within(consumers).getAllByRole('row')[1]
+    const consumers = screen.getByRole('list', { name: '최근 15분 많이 쓴 사람' })
+    const first = within(consumers).getAllByRole('listitem')[0]
     expect(within(first).getByText('김서윤')).toBeInTheDocument()
-    expect(within(first).getByText('61회')).toBeInTheDocument()
+    expect(within(first).getByText(/^61회, 전체의/)).toBeInTheDocument()
     expect(within(first).getByText('한도 초과 3')).toBeInTheDocument()
     expect(within(first).getByText('방금')).toBeInTheDocument()
 
-    const servers = screen.getByRole('table', { name: 'CPU를 많이 쓰는 서버' })
-    expect(within(servers).getByRole('progressbar', { name: 'agent-lab-01 CPU 사용률' })).toHaveAttribute('aria-valuenow', '97')
-    expect(within(servers).getAllByText('읽지 못함')).toHaveLength(2)
-    expect(screen.getByText('켜진 서버 9대 중 1대의 사용률을 읽지 못했어요.')).toBeInTheDocument()
+    const servers = screen.getByRole('list', { name: 'CPU를 많이 쓰는 서버' })
+    const busy = within(servers).getByRole('button', { name: 'agent-lab-01 자세히 보기' })
+    expect(within(busy).getByText('97%')).toBeInTheDocument()
+    expect(within(busy).getByRole('progressbar', { name: 'agent-lab-01 메모리 사용률' })).toHaveAttribute('aria-valuenow', '71')
+    expect(within(servers).getByText('사용률을 읽지 못했어요.')).toBeInTheDocument()
+    expect(screen.getByText('1대의 사용률을 읽지 못했어요.')).toBeInTheDocument()
+  })
+
+  test('서버를 누르면 최근 1시간 그래프와 상세 화면 링크를 보여 줘요', async () => {
+    server.use(refreshSuccessHandler('access-org-admin', orgAdminUser))
+    renderApp('/admin/live-usage')
+    await userEvent.click(await screen.findByRole('button', { name: 'agent-lab-01 자세히 보기' }))
+    const panel = await screen.findByRole('dialog', { name: 'agent-lab-01' })
+    expect(await within(panel).findByRole('img', { name: 'CPU' })).toBeInTheDocument()
+    expect(within(panel).getByRole('img', { name: '디스크 I/O' })).toBeInTheDocument()
+    expect(within(panel).getByText('이준호')).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: '서버 상세 화면' }).getAttribute('href')).toMatch(/^\/admin\/vms\//)
+  })
+
+  test('사람을 누르면 최근 요청을 최근 것부터 보여 줘요', async () => {
+    server.use(refreshSuccessHandler('access-org-admin', orgAdminUser))
+    renderApp('/admin/live-usage')
+    await userEvent.click(await screen.findByRole('button', { name: '김서윤 자세히 보기' }))
+    const panel = await screen.findByRole('dialog', { name: '김서윤' })
+    const requests = await within(panel).findByRole('list', { name: '최근 요청' })
+    expect(within(requests).getAllByRole('listitem')).toHaveLength(12)
+    expect(within(panel).getByText('성공 58')).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: '사용자 지원 화면' }).getAttribute('href')).toMatch(/^\/admin\/users\//)
   })
 
   test('요청과 서버가 없으면 빈 상태를 말로 보여 줘요', async () => {
@@ -48,7 +74,7 @@ describe('실시간 현황', () => {
     expect(await screen.findByText('최근 15분 동안 AI 요청이 없어요.')).toBeInTheDocument()
     expect(screen.getByText('최근 1시간 동안 AI 요청이 없어요.')).toBeInTheDocument()
     expect(screen.getByText('켜져 있는 서버가 없어요.')).toBeInTheDocument()
-    expect(screen.getByText('보고 없음')).toBeInTheDocument()
+    expect(screen.getByText('게이트웨이 보고가 30초 넘게 없어요.')).toBeInTheDocument()
   })
 
   test('일반 사용자는 들어올 수 없어요', async () => {
