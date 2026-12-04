@@ -18,8 +18,9 @@ import { VmGpuCard } from '../components/gpu/VmGpuCard'
 import { toApiError } from '../api/problem'
 import { useAuth } from '../auth/auth-context'
 import { canReadSupportMetadata, isSysAdminOnly } from '../auth/permissions'
-import { canUseRowWork, projectionAvailable, SYS_ADMIN, SYS_OPERATORS, SYS_READERS } from '../auth/institution-authority'
+import { canQueryWork, canUseRowWork, projectionAvailable, SYS_ADMIN, SYS_OPERATORS, SYS_READERS } from '../auth/institution-authority'
 import { AdminVmDeletionSections } from '../components/admin-vm/AdminVmDeletionSections'
+import { AdminVmOperations } from '../components/admin-vm/AdminVmOperations'
 import { ExtendVmPeriodModal } from '../components/ExtendVmPeriodModal'
 import { VmGatewayBlockSection } from '../components/VmGatewayBlockSection'
 import { VmNetworkPolicyPanel } from '../components/network-policy/VmNetworkPolicyPanel'
@@ -55,6 +56,7 @@ import { clearStoredSelection } from '../lib/bulk-selection'
 
 const TABS = [
   { id: 'overview', label: '개요' },
+  { id: 'operations', label: '운영 상태' },
   { id: 'network-policy', label: '통신 정책' },
   { id: 'events', label: '이벤트' },
 ]
@@ -74,7 +76,7 @@ export function AdminVmDetailPage() {
 function AdminVmDetailPageContent() {
   const { activeOrgId } = useAdminScope()
   const { vmId: vmIdParam } = useParams()
-  const vmId = vmIdParam ?? ''
+  const vmId = vmIdParam?.toLowerCase() ?? ''
   const idValid = isUuid(vmId)
   const { user } = useAuth()
   const location = useLocation()
@@ -93,7 +95,11 @@ function AdminVmDetailPageContent() {
 
   const canReadPolicy = canUseRowWork(user, detail.data, 'vm.network-policy.read', SYS_READERS)
     || canUseRowWork(user, detail.data, 'vm.network-policy.write', SYS_OPERATORS)
+  const canReadSystemDetails = !!user && SYS_READERS.includes(user.role)
+  const canReadDomains = canQueryWork(user, ['vm.publication.read', 'vm.metadata.support.read'],
+    { orgId: activeOrgId, workspaceId: detail.data?.workspaceId }, SYS_READERS)
   const tabs = TABS.filter((tab) => (tab.id !== 'network-policy' || policyEnabled && canReadPolicy)
+    && (tab.id !== 'operations' || canReadSystemDetails || canReadDomains)
     && (tab.id !== 'events' || canUseRowWork(user, detail.data, 'vm.metadata.read', SYS_READERS)
       || canUseRowWork(user, detail.data, 'vm.metadata.support.read', SYS_READERS)))
   const activeTab = tabs.some((tab) => tab.id === rawTab) ? rawTab! : 'overview'
@@ -113,6 +119,7 @@ function AdminVmDetailPageContent() {
   }
 
   const vm = detail.data
+  if (vm.id !== vmId) return <Alert variant="danger">요청한 VM의 상세 정보를 확인하지 못했어요.</Alert>
   if (activeOrgId != null && vm.orgId !== activeOrgId) {
     return (
       <Alert variant="danger" title="선택한 관리 범위의 가상머신이 아니에요">
@@ -211,6 +218,10 @@ function AdminVmDetailPageContent() {
         )}
         <AdminVmDeletionSections vm={vm} canDelete={canDelete} canForceDelete={isSysAdmin} onDone={setMessage} />
       </TabPanel>
+
+      {(canReadSystemDetails || canReadDomains) && <TabPanel id="operations" active={activeTab === 'operations'}>
+        <AdminVmOperations vm={vm} orgId={activeOrgId} system={canReadSystemDetails} canReadDomains={canReadDomains} />
+      </TabPanel>}
 
       {policyEnabled && canReadPolicy && (
         <TabPanel id="network-policy" active={activeTab === 'network-policy'} className="space-y-4">

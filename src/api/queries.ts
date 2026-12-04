@@ -676,6 +676,15 @@ export type LlmUsageQuality = Schemas['LlmUsageQualityResponse']
 export type AdminLlmUsageDays = 7 | 30 | 90
 export type AdminLlmKeysQuery = NonNullable<import('./schema').operations['listAdminLlmKeys']['parameters']['query']>
 export type AdminLlmUsageQuery = NonNullable<import('./schema').operations['getAdminLlmUsage']['parameters']['query']>
+export type AdminLiveUsage = Schemas['AdminLiveUsageResponse']
+export type AdminLiveLlmMinute = Schemas['LiveLlmMinute']
+export type AdminLiveLlmConsumer = Schemas['LiveLlmConsumer']
+export type AdminLiveVm = Schemas['LiveVm']
+export type AdminCourseReportList = Schemas['AdminCourseReportListResponse']
+export type AdminCourseReportSummary = Schemas['CourseReportSummary']
+export type AdminCourseReport = Schemas['AdminCourseReportResponse']
+export type AdminCourseReportStudent = Schemas['CourseReportStudent']
+export type AdminCourseReportDay = Schemas['CourseReportDay']
 export type AdminLlmAccountUsageQuery = NonNullable<import('./schema').operations['getAdminLlmAccountUsage']['parameters']['query']>
 export type AdminLlmKeyProjectionQuery = NonNullable<import('./schema').operations['getAdminLlmKey']['parameters']['query']>
 export type LlmAccountImpactProjection = Schemas['LlmAccountImpactProjection']
@@ -894,6 +903,32 @@ export function fetchAdminLlmUsage(params: AdminLlmUsageQuery): Promise<AdminLlm
       params: { query: params },
     })
     if (!data) throw toApiError(error, '관리자 LLM 사용량을 불러오지 못했어요.')
+    return data
+  })
+}
+
+export function fetchAdminCourseReports(params: { orgId?: string; days: AdminLlmUsageDays }): Promise<AdminCourseReportList> {
+  return guardNetwork(async () => {
+    const { data, error } = await api.GET('/admin/course-reports', { params: { query: params } })
+    if (!data) throw toApiError(error, '수업 리포트 목록을 불러오지 못했어요.')
+    return data
+  })
+}
+
+export function fetchAdminCourseReport(workspaceId: string, params: { orgId?: string; days: AdminLlmUsageDays }): Promise<AdminCourseReport> {
+  return guardNetwork(async () => {
+    const { data, error } = await api.GET('/admin/course-reports/{workspaceId}', {
+      params: { path: { workspaceId }, query: params },
+    })
+    if (!data) throw toApiError(error, '수업 리포트를 불러오지 못했어요.')
+    return data
+  })
+}
+
+export function fetchAdminLiveUsage(params: { orgId?: string }): Promise<AdminLiveUsage> {
+  return guardNetwork(async () => {
+    const { data, error } = await api.GET('/admin/live-usage', { params: { query: params } })
+    if (!data) throw toApiError(error, '실시간 현황을 불러오지 못했어요.')
     return data
   })
 }

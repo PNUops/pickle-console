@@ -240,6 +240,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/course-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 교과 워크스페이스 사용 리포트 목록
+         * @description 권한 범위의 교과 워크스페이스마다 기간 LLM 사용량과 학생 수, VM 현황을 한 줄로 읽어요. LLM 사용량 화면과 같은 키 범위를 따르고, 모든 키의 금액을 볼 수 있을 때만 금액을 채워요.
+         */
+        get: operations["listAdminCourseReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/course-reports/{workspaceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 교과 워크스페이스 사용 리포트
+         * @description 교과 워크스페이스 하나의 기간 합계와 일별 추이, 학생별 LLM 사용량과 한도, 보유 VM을 읽어요. 학생은 키와 VM의 소유자 기준이에요.
+         */
+        get: operations["getAdminCourseReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/domain-roots": {
         parameters: {
             query?: never;
@@ -601,6 +641,26 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listIpAllocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 관리자 실시간 현황
+         * @description 최근 60분의 LLM 요청과 지금 켜져 있는 VM의 CPU, 메모리 사용률을 읽어요. LLM은 LLM 사용량 화면과 같은 키 범위를, VM은 VM 조회 범위를 따라요. LLM 요청은 끝난 뒤에 기록되고, VM 사용률은 하이퍼바이저에서 최대 10초 전 값을 읽어요.
+         */
+        get: operations["getAdminLiveUsage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5072,6 +5132,41 @@ export interface components {
             scope: string;
             status: components["schemas"]["CertificateStatus"];
         };
+        AdminCourseReportListResponse: {
+            courses: components["schemas"]["CourseReportSummary"][];
+            /** Format: int32 */
+            days: number;
+            /** @description 모든 키의 금액을 볼 수 있을 때만 true. false면 금액 필드는 모두 null이에요. */
+            financeVisible: boolean;
+            /** Format: date */
+            from: string;
+            /** Format: date-time */
+            generatedAt: string;
+            timezone: string;
+            /** Format: date */
+            to: string;
+        };
+        AdminCourseReportResponse: {
+            daily: components["schemas"]["CourseReportDay"][];
+            /** Format: int32 */
+            days: number;
+            /** @description 모든 키의 금액을 볼 수 있을 때만 true. false면 금액 필드는 모두 null이에요. */
+            financeVisible: boolean;
+            /** Format: date */
+            from: string;
+            /** Format: date-time */
+            generatedAt: string;
+            name: string;
+            ownerNames: string[];
+            /** @description 기간 사용량이 많은 순. 소유자가 없는 키와 VM은 userId가 null인 한 줄로 모여요. */
+            students: components["schemas"]["CourseReportStudent"][];
+            timezone: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["CourseReportTotals"];
+            /** Format: uuid */
+            workspaceId: string;
+        };
         AdminDomainRootView: {
             allowedWorkIds: string[];
             /** @description true면 이 루트 아래 이름 신청이 접수와 동시에 승인돼요. false면 승인이 필요해요. 이 정책은 외부 도메인 발급에만 적용하고 VM 서브도메인 공개에는 적용하지 않아요. */
@@ -5140,6 +5235,18 @@ export interface components {
         };
         /** @enum {string} */
         AdminGlobalRole: "USER" | "SYS_VIEWER" | "SYS_MANAGER" | "SYS_ADMIN";
+        /** @description 관리자 실시간 현황. 최근 LLM 요청과 지금 켜져 있는 VM의 사용률이에요. LLM 요청은 끝난 뒤에 기록되므로 진행 중인 요청은 끝날 때 나타나요. */
+        AdminLiveUsageResponse: {
+            /**
+             * Format: date-time
+             * @description 응답을 만든 시각
+             */
+            generatedAt: string;
+            /** @description 최근 LLM 요청 */
+            llm: components["schemas"]["LiveLlm"];
+            /** @description VM 현재 상태 */
+            vms: components["schemas"]["LiveVms"];
+        };
         AdminLlmAccountKeyUsageResponse: {
             /** @description 이 키의 선택 기간 금액이에요(USD). 가격이 확인된 요청이 없으면 null이며 0으로 보지 않아요. */
             attributedCostUsd?: number | null;
@@ -6628,6 +6735,120 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        CourseReportDay: {
+            costUsd?: number | null;
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: int64 */
+            requests: number;
+        };
+        CourseReportStudent: {
+            /** Format: int32 */
+            activeKeyCount: number;
+            costUsd?: number | null;
+            creditLimit?: number | null;
+            creditUsage?: number | null;
+            /**
+             * Format: int64
+             * @description 사용 중인 키 중 가장 낮은 일일 토큰 한도. 한도가 없으면 null
+             */
+            dailyTokens?: number | null;
+            /** Format: int64 */
+            diskGb: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int32 */
+            keyCount: number;
+            /** Format: date */
+            lastUsedDay?: string | null;
+            /** Format: int64 */
+            memoryMb: number;
+            name?: string | null;
+            /** Format: int64 */
+            outputTokens: number;
+            /** @description 사용 중인 키 하나라도 오늘 토큰 한도에 닿았으면 true */
+            quotaExhausted: boolean;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int32 */
+            runningVmCount: number;
+            /**
+             * Format: uuid
+             * @description 소유자가 없는 키와 VM을 모은 줄이면 null
+             */
+            userId?: string | null;
+            /** Format: int64 */
+            vcpu: number;
+            /** Format: int32 */
+            vmCount: number;
+        };
+        CourseReportSummary: {
+            /**
+             * Format: int64
+             * @description 기간 안에 LLM을 한 번 이상 쓴 학생 수
+             */
+            activeStudents: number;
+            /** @description 기간 안 요청별 보고 금액(USD) 합계. 금액을 볼 수 없으면 null */
+            costUsd?: number | null;
+            /** Format: int64 */
+            inputTokens: number;
+            /**
+             * Format: date
+             * @description 마지막으로 LLM을 쓴 날(KST). 기록이 없으면 null
+             */
+            lastUsedDay?: string | null;
+            /** Format: int64 */
+            memoryMb: number;
+            name: string;
+            /** Format: int64 */
+            outputTokens: number;
+            /** @description 워크스페이스 소유자(담당 교수 등) 이름 */
+            ownerNames: string[];
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            runningVmCount: number;
+            /**
+             * Format: int64
+             * @description LLM 키나 VM을 가진 학생 수
+             */
+            students: number;
+            /** Format: int64 */
+            vcpu: number;
+            /** Format: int64 */
+            vmCount: number;
+            /** Format: uuid */
+            workspaceId: string;
+        };
+        CourseReportTotals: {
+            /** Format: int64 */
+            activeStudents: number;
+            costUsd?: number | null;
+            /** @description 사용 중인 키의 유료 모델 한도(USD) 합계 */
+            creditLimit?: number | null;
+            /** @description 사용 중인 키의 유료 모델 누적 사용(USD) 합계 */
+            creditUsage?: number | null;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            memoryMb: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            runningVmCount: number;
+            /** Format: int64 */
+            students: number;
+            /** Format: int64 */
+            vcpu: number;
+            /** Format: int64 */
+            vmCount: number;
+        };
         /** @enum {string} */
         CreatableWorkspaceKind: "PROJECT" | "COURSE" | "PROGRAM" | "LAB" | "CLUB" | "COMPETITION" | "STUDY";
         CreateCampusIpRequest: {
@@ -7618,6 +7839,229 @@ export interface components {
              * @description 스토리지 측정값이 있는 노드 수. nodeCount보다 작으면 합계는 부분 측정
              */
             storageMeasuredNodeCount: number;
+        };
+        /** @description 게이트웨이가 보고한 동시 처리 상태. 모든 기관의 요청을 합친 값이에요. */
+        LiveGateway: {
+            /**
+             * Format: int32
+             * @description 지금 처리 중인 요청 수
+             */
+            inFlight: number;
+            /**
+             * Format: int32
+             * @description 게이트웨이 동시 처리 상한. 보고가 없으면 null
+             */
+            maxInFlight?: number | null;
+            /**
+             * Format: date-time
+             * @description 게이트웨이가 마지막으로 보고한 시각
+             */
+            reportedAt: string;
+        };
+        /** @description 최근 LLM 요청 요약 */
+        LiveLlm: {
+            /** @description 게이트웨이가 30초 안에 보고한 처리 중 요청 수. 보고가 없거나 오래되면 null */
+            gateway?: components["schemas"]["LiveGateway"] | null;
+            /**
+             * Format: date-time
+             * @description 범위 안의 마지막 요청 시각. 최근 60분에 요청이 없으면 null
+             */
+            lastRequestAt?: string | null;
+            /** @description 최근 60분의 분 단위 추이. 오래된 순서이고 빈 분도 0으로 채워요. */
+            minutes: components["schemas"]["LiveLlmMinute"][];
+            /** @description 최근 15분 동안 요청이 많은 키 소유자. 최대 10명이에요. */
+            topConsumers: components["schemas"]["LiveLlmConsumer"][];
+            /** @description 최근 5분, 15분, 60분 합계 */
+            windows: components["schemas"]["LiveLlmWindow"][];
+        };
+        /** @description 최근 15분 동안 요청을 보낸 키 소유자 한 명과 그 워크스페이스 */
+        LiveLlmConsumer: {
+            /**
+             * Format: int64
+             * @description 그 밖의 이유로 실패한 요청 수
+             */
+            failed: number;
+            /**
+             * Format: date-time
+             * @description 마지막 요청 시각
+             */
+            lastRequestAt: string;
+            /** @description 소유자 이름. 소유자가 없으면 null */
+            name?: string | null;
+            /**
+             * Format: int64
+             * @description 한도 초과로 거절된 요청 수
+             */
+            rateLimited: number;
+            /**
+             * Format: int64
+             * @description 끝난 요청 수
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @description 입력과 출력 토큰 합
+             */
+            tokens: number;
+            /**
+             * Format: uuid
+             * @description 소유자 사용자 ID. 소유자가 없으면 null
+             */
+            userId?: string | null;
+            /**
+             * Format: uuid
+             * @description 키가 속한 워크스페이스 ID
+             */
+            workspaceId: string;
+            /** @description 키가 속한 워크스페이스 이름 */
+            workspaceName: string;
+        };
+        /** @description 1분 동안의 LLM 요청 */
+        LiveLlmMinute: {
+            /**
+             * Format: date-time
+             * @description 분의 시작 시각
+             */
+            minute: string;
+            /**
+             * Format: int64
+             * @description 한도 초과와 실패를 합친 요청 수
+             */
+            problems: number;
+            /**
+             * Format: int64
+             * @description 끝난 요청 수
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @description 입력과 출력 토큰 합
+             */
+            tokens: number;
+        };
+        /** @description 한 구간의 LLM 요청 합계 */
+        LiveLlmWindow: {
+            /**
+             * Format: int64
+             * @description 요청을 보낸 키 수
+             */
+            activeKeys: number;
+            /**
+             * Format: int64
+             * @description 성공한 요청의 평균 응답 시간(ms). 성공한 요청이 없으면 null
+             */
+            avgLatencyMs?: number | null;
+            /**
+             * Format: int64
+             * @description 그 밖의 이유로 실패한 요청 수
+             */
+            failed: number;
+            /**
+             * Format: int64
+             * @description 입력 토큰
+             */
+            inputTokens: number;
+            /**
+             * Format: int32
+             * @description 구간 길이(분). 5, 15, 60
+             */
+            minutes: number;
+            /**
+             * Format: int64
+             * @description 출력 토큰
+             */
+            outputTokens: number;
+            /**
+             * Format: int64
+             * @description 한도 초과로 거절된 요청 수
+             */
+            rateLimited: number;
+            /**
+             * Format: int64
+             * @description 끝난 요청 수
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @description 성공한 요청 수
+             */
+            succeeded: number;
+        };
+        /** @description 켜져 있는 VM 하나의 현재 사용률 */
+        LiveVm: {
+            /**
+             * Format: double
+             * @description CPU 사용률(%). 할당 vCPU 대비이고 읽지 못하면 null
+             */
+            cpuPercent?: number | null;
+            /**
+             * Format: int32
+             * @description 할당 메모리(MB)
+             */
+            memoryMb: number;
+            /**
+             * Format: double
+             * @description 메모리 사용률(%). 읽지 못하면 null
+             */
+            memoryPercent?: number | null;
+            /** @description VM 이름 */
+            name: string;
+            /** @description 소유자 이름. 소유자가 없으면 null */
+            ownerName?: string | null;
+            /**
+             * Format: int64
+             * @description 켜진 뒤 지난 시간(초). 읽지 못하면 null
+             */
+            uptimeSeconds?: number | null;
+            /**
+             * Format: int32
+             * @description 할당 vCPU
+             */
+            vcpu: number;
+            /**
+             * Format: uuid
+             * @description VM ID
+             */
+            vmId: string;
+            /** @description 워크스페이스 이름 */
+            workspaceName: string;
+        };
+        /** @description VM 현재 상태 */
+        LiveVms: {
+            /**
+             * Format: int32
+             * @description CPU 사용률이 80% 이상인 VM 수
+             */
+            busy: number;
+            /** @description 켜져 있는 VM 중 사용률을 읽지 못한 VM이 있으면 false */
+            complete: boolean;
+            /**
+             * Format: int32
+             * @description 하이퍼바이저에서 사용률을 읽은 VM 수
+             */
+            measured: number;
+            /**
+             * Format: int32
+             * @description 켜져 있는 VM 수
+             */
+            running: number;
+            /**
+             * Format: int64
+             * @description 켜져 있는 VM의 메모리 합(MB)
+             */
+            runningMemoryMb: number;
+            /**
+             * Format: int64
+             * @description 켜져 있는 VM의 vCPU 합
+             */
+            runningVcpu: number;
+            /** @description CPU 사용률이 높은 VM. 최대 10개이고 사용률을 읽지 못한 VM은 뒤에 와요. */
+            top: components["schemas"]["LiveVm"][];
+            /**
+             * Format: int32
+             * @description 범위 안의 VM 수. 삭제된 VM은 빼요.
+             */
+            total: number;
         };
         /** @description 현재 캐시의 계정 배정과 같은 기준으로 계산한 변경 후 값이에요. 실제 다음 리셋이나 공급자 적용, 계정 전체 실측 또는 보장된 상한을 뜻하지 않아요. */
         LlmAccountImpact: {
@@ -11265,6 +11709,13 @@ export interface components {
             name: string;
             /**
              * Format: uuid
+             * @description VM에 기록된 배치 노드의 공개 ID예요. 관리자 VM 상세의 시스템 조회 역할에만 제공하며, 삭제된 VM이나 노드가 없으면 null이에요.
+             */
+            nodeId?: string | null;
+            /** @description nodeId에 해당하는 노드 이름이에요. 실시간 실행 위치나 연결 상태를 확인한 값은 아니에요. */
+            nodeName?: string | null;
+            /**
+             * Format: uuid
              * @description 소속 기관이며, 해당 행이 사라졌거나 조회 업무 없이 명령 결과만 확인하면 null이에요.
              */
             orgId?: string | null;
@@ -12272,6 +12723,76 @@ export interface operations {
             };
         };
     };
+    listAdminCourseReports: {
+        parameters: {
+            query?: {
+                /** @description 조회할 기관이에요. 기관 계층에서는 맡은 기관만 지정할 수 있어요. */
+                orgId?: string;
+                /** @description 조회 기간. 7, 30, 90 중 하나 */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminCourseReportListResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAdminCourseReport: {
+        parameters: {
+            query?: {
+                /** @description 조회할 기관이에요. 기관 계층에서는 맡은 기관만 지정할 수 있어요. */
+                orgId?: string;
+                /** @description 조회 기간. 7, 30, 90 중 하나 */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminCourseReportResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listDomainRoots: {
         parameters: {
             query?: never;
@@ -12957,6 +13478,38 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseIpAllocationResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAdminLiveUsage: {
+        parameters: {
+            query?: {
+                /** @description 조회할 기관이에요. 기관 계층에서는 맡은 기관만 지정할 수 있어요. */
+                orgId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminLiveUsageResponse"];
                 };
             };
             /** @description 오류: 상태 코드와 무관하게 Problem 형태 */

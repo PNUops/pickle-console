@@ -24,6 +24,8 @@ export function canVisitAdministration(actor: AuthorityActor | null | undefined,
   if (/^\/admin\/vms(\/|$)/.test(pathname)) return any(resourceWork(actor, 'VM'))
   if (/^\/admin\/llm\/keys(\/|$)/.test(pathname)) return any(resourceWork(actor, 'LLM'))
   if (/^\/admin\/llm\/usage/.test(pathname)) return any(['llm.observe'])
+  if (/^\/admin\/course-reports(\/|$)/.test(pathname)) return any(['llm.observe'])
+  if (/^\/admin\/live-usage(\/|$)/.test(pathname)) return any(['llm.observe'])
   if (/^\/admin\/llm\/models/.test(pathname)) return any(['llm.model-catalogue.read'])
   if (/^\/admin\/llm\/accounts/.test(pathname)) return any(['institution.account.read', 'institution.account.finance.read', 'institution.account.manage', 'institution.account.credential.manage'])
   if (/^\/admin\/llm\/status/.test(pathname)) return any(['llm.observe'])

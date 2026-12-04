@@ -40,6 +40,9 @@ import { AdminBulkChangePage } from './pages/AdminBulkChangePage'
 import { AdminBulkReceiptPage } from './pages/AdminBulkReceiptPage'
 import { AdminLlmStatusPage } from './pages/AdminLlmStatusPage'
 import { AdminLlmUsagePage } from './pages/AdminLlmUsagePage'
+import { AdminLiveUsagePage } from './pages/AdminLiveUsagePage'
+import { AdminCourseReportsPage } from './pages/AdminCourseReportsPage'
+import { AdminCourseReportDetailPage } from './pages/AdminCourseReportDetailPage'
 import { AdminLlmModelCataloguePage } from './pages/AdminLlmModelCataloguePage'
 import { AdminOpenRouterAccountDetailPage } from './pages/AdminOpenRouterAccountDetailPage'
 import { AdminOpenRouterAccountsPage } from './pages/AdminOpenRouterAccountsPage'
@@ -258,6 +261,9 @@ function App() {
         <Route path="llm/keys" element={<AdminLlmKeysPage />} />
         <Route path="llm/keys/:keyId" element={<AdminLlmKeyDetailPage />} />
         <Route path="llm/usage" element={<AdminLlmUsagePage />} />
+        <Route path="live-usage" element={<AdminLiveUsagePage />} />
+        <Route path="course-reports" element={<AdminCourseReportsPage />} />
+        <Route path="course-reports/:workspaceId" element={<AdminCourseReportDetailPage />} />
         <Route path="llm/models" element={<AdminLlmModelCataloguePage />} />
         {/* Bulk changes need an operating role; which kinds each role gets is
             decided on the page. Reached from a list's selection, not the sidebar. */}

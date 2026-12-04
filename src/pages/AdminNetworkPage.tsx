@@ -22,11 +22,13 @@ import {
   type UpdatePortMappingGuardsRequest,
 } from '../api/queries'
 import { toApiError } from '../api/problem'
+import { requestReaderKey } from '../api/request-review'
 import { fieldErrorsOf } from '../lib/field-errors'
 import { adminPaths } from '../lib/paths'
 import { useAuth } from '../auth/auth-context'
 import { canRunSysRoutine, isSysAdminOnly } from '../auth/permissions'
 import { FilterBar } from '../components/FilterBar'
+import { useVmOperationsTarget } from '../components/admin-vm/use-vm-operations-target'
 import { OperationResult } from '../components/OperationResult'
 import { useActiveResult } from '../lib/use-active-result'
 import { CopyButton } from '../components/CopyButton'
@@ -58,6 +60,7 @@ import {
 } from '../components/ui'
 import { formatDateTime } from '../lib/format'
 import { CAMPUS_IP_STATUS_LABELS, PORT_MAPPING_STATUS_LABELS } from '../lib/status'
+import { isUuid } from '../lib/validation'
 
 const PAGE_SIZE = 20
 
@@ -83,6 +86,10 @@ export function AdminNetworkPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const activeTab = SCREEN_TABS.some((tab) => tab.id === rawTab) ? rawTab! : 'relays'
+  const rawVmId = searchParams.get('vmId')
+  const vmId = isUuid(rawVmId) ? rawVmId.toLowerCase() : undefined
+  const rawOrgId = searchParams.get('org')
+  const orgId = isUuid(rawOrgId) ? rawOrgId.toLowerCase() : undefined
 
   return (
     <div className="space-y-6">
@@ -112,7 +119,10 @@ export function AdminNetworkPage() {
         <RelaysTab isSysAdmin={isSysAdmin} />
       </TabPanel>
       <TabPanel id="forwardings" active={activeTab === 'forwardings'} className="space-y-6">
-        <ForwardingsTab isSysAdmin={isSysAdmin} canOperate={canOperate} />
+        {rawVmId !== null && !vmId ? <Alert variant="danger">VM ID를 확인해 주세요.</Alert>
+          : vmId && rawOrgId != null && !orgId ? <Alert variant="danger">VM 관리 범위를 확인해 주세요.</Alert>
+            : <ForwardingsTab key={`${vmId ?? 'all'}:${orgId ?? 'all'}:${requestReaderKey(user)}`} isSysAdmin={isSysAdmin}
+                canOperate={canOperate} vmId={vmId} orgId={orgId} reader={requestReaderKey(user)} />}
       </TabPanel>
       <TabPanel id="campus" active={activeTab === 'campus'} className="space-y-6">
         <CampusTab isSysAdmin={isSysAdmin} />
@@ -346,25 +356,43 @@ const MAPPING_STATUS_TABS: { label: string; status: PortMappingStatus | undefine
 function ForwardingsTab({
   isSysAdmin,
   canOperate,
+  vmId,
+  orgId,
+  reader,
 }: {
   isSysAdmin: boolean
   canOperate: boolean
+  vmId?: string
+  orgId?: string
+  reader: string
 }) {
   const [status, setStatus] = useState<PortMappingStatus | undefined>(undefined)
   const [page, setPage] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const target = useVmOperationsTarget(vmId, orgId, reader)
 
   const mappings = useQuery({
-    queryKey: ['admin', 'port-mappings', { status: status ?? null, page }],
-    queryFn: () => fetchAdminPortMappings({ status, page, size: PAGE_SIZE }),
+    queryKey: ['admin', 'port-mappings', { status: status ?? null, vmId: vmId ?? null, page, reader }],
+    queryFn: async () => {
+      const result = await fetchAdminPortMappings({ status, vmId, page, size: PAGE_SIZE })
+      if (vmId && result.content.some((mapping) => mapping.vmId !== vmId)) throw new Error('현재 VM의 포트 매핑을 확인하지 못했어요.')
+      return result
+    },
+    enabled: target.ready,
     placeholderData: keepPreviousData,
   })
 
   const selected = mappings.data?.content.find((m) => m.id === selectedId) ?? null
 
+  if (!target.ready) {
+    return target.pending ? <Spinner label="VM 관리 범위 확인 중" />
+      : <Alert variant="danger">선택한 관리 범위에서 이 VM의 포트 매핑을 확인할 수 없어요.</Alert>
+  }
+
   return (
     <div className="space-y-6">
+      {vmId && <p className="text-sm text-neutral-600">이 VM의 포트 매핑만 보여요. <Link className="text-primary-700 hover:underline" to={adminPaths.vmDetail(vmId, orgId, 'operations')}>VM 운영 상태로 돌아가기</Link></p>}
       <FilterBar
         tabs={MAPPING_STATUS_TABS}
         status={status}

@@ -124,7 +124,8 @@ describe('OpenRouter account credits 관측', () => {
     const negative = screen.getByRole('link', { name: '산학 협력 사업 B' }).closest('tr')!
     expect(within(negative).getByText('잔액 -$1.25')).toBeInTheDocument()
     expect(within(negative).getByText('갱신 지연')).toBeInTheDocument()
-    expect(document.body).not.toHaveTextContent(/현재 잔액|실시간|live 잔액/i)
+    // 사이드바의 '실시간 현황' 메뉴가 아니라 계정 화면 본문만 본다.
+    expect(screen.getByRole('main')).not.toHaveTextContent(/현재 잔액|실시간|live 잔액/i)
   })
 
   test('상세는 FRESH credits·forecast·paired managed/unmanaged와 각 observedAt을 분리한다', async () => {
