@@ -103,6 +103,7 @@ export const adminPaths = {
       orgId,
     ),
   courseReports: (orgId?: string, days?: number) => adminPath(days && days !== 7 ? `/admin/course-reports?days=${days}` : '/admin/course-reports', orgId),
+  liveUsage: (orgId?: string) => adminPath('/admin/live-usage', orgId),
   courseReport: (workspaceId: string, orgId?: string, days?: number) => adminPath(`/admin/course-reports/${workspaceId}${days && days !== 7 ? `?days=${days}` : ''}`, orgId),
   llmKeyDetail: (keyId: string, orgId?: string) =>
     adminPath(`/admin/llm/keys/${keyId}`, orgId),
