@@ -1,5 +1,6 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
-import type { AdminLiveUsage } from '../../../api/queries'
+import type { AdminLiveRequests, AdminLiveUsage } from '../../../api/queries'
+import type { components } from '../../../api/schema'
 import { canQueryWork, SYS_READERS } from '../../../auth/institution-authority'
 import { mockAuthorityActor } from '../institution-authority'
 import { uuid } from '../ids'
@@ -55,6 +56,114 @@ export function liveUsageFixture(nowMs = Date.now()): AdminLiveUsage {
   }
 }
 
+/** 브라우저 목업용. 같은 분에는 같은 값을 주고, 서버 CPU와 처리 중 건수는 10초마다 조금씩 움직인다. */
+export function liveUsageDemo(nowMs = Date.now()): AdminLiveUsage {
+  const live = liveUsageFixture(nowMs)
+  const wave = (seed: number, period: number) => Math.sin(nowMs / 1000 / period + seed)
+  const noise = (seed: number) => {
+    const value = Math.sin(seed * 12.9898) * 43758.5453
+    return value - Math.floor(value)
+  }
+  const secondsIntoMinute = (nowMs % 60_000) / 60_000
+  live.llm.minutes = live.llm.minutes.map((minute, index) => {
+    const key = Date.parse(minute.minute) / 60_000
+    const base = 6 + 5 * Math.sin(key / 9) + 4 * Math.sin(key / 3.7) + noise(key) * 6 + (index > 45 ? 4 : 0)
+    let requests = Math.max(0, Math.round(base))
+    if (index === 59) requests = Math.round(requests * Math.max(0.15, secondsIntoMinute))
+    const problems = noise(key + 0.5) > 0.9 ? 1 + Math.floor(noise(key + 0.7) * 3) : 0
+    return { ...minute, requests, problems: Math.min(problems, requests), tokens: requests * (900 + Math.round(noise(key + 0.3) * 600)) }
+  })
+  const sum = (from: number, pick: (minute: AdminLiveUsage['llm']['minutes'][number]) => number) =>
+    live.llm.minutes.slice(60 - from).reduce((total, minute) => total + pick(minute), 0)
+  live.llm.windows = live.llm.windows.map((window) => {
+    const requests = sum(window.minutes, (minute) => minute.requests)
+    const problems = sum(window.minutes, (minute) => minute.problems)
+    const rateLimited = Math.ceil(problems * 0.7)
+    return { ...window, requests, rateLimited, failed: problems - rateLimited, succeeded: requests - problems }
+  })
+  const extraVms = [
+    ['ml-train-02', '한도윤', '에이전틱AI프로젝트', 4, 8192, 68],
+    ['ui-capstone', '정민재', '캡스톤디자인', 2, 4096, 35],
+    ['gpu-notebook', '김서윤', '에이전틱AI프로젝트', 4, 16384, 52],
+    ['db-practice', '최유나', '데이터 리터러시의 이해', 1, 2048, 18],
+    ['web-demo', '오하늘', '컴퓨터그래픽스', 1, 2048, 6],
+  ] as const
+  const vms = [
+    ...live.vms.top,
+    ...extraVms.map(([name, ownerName, workspaceName, vcpu, memoryMb, cpu], index) => ({
+      vmId: uuid(9320 + index), name, ownerName, workspaceName, vcpu, memoryMb,
+      cpuPercent: cpu, memoryPercent: 30 + index * 9, uptimeSeconds: 3_600 * (index + 2),
+    })),
+  ].map((vm, index) => vm.cpuPercent == null ? vm : {
+    ...vm,
+    cpuPercent: Math.min(100, Math.max(0, vm.cpuPercent + wave(index, 23 + index * 3) * 12 + (noise(Math.floor(nowMs / 10_000) + index) - 0.5) * 8)),
+    memoryPercent: Math.min(100, Math.max(0, (vm.memoryPercent ?? 0) + wave(index + 3, 60) * 4)),
+  })
+  vms.sort((a, b) => (b.cpuPercent ?? -1) - (a.cpuPercent ?? -1))
+  live.vms = {
+    ...live.vms,
+    total: 18, running: vms.length, runningVcpu: vms.reduce((total, vm) => total + vm.vcpu, 0),
+    runningMemoryMb: vms.reduce((total, vm) => total + vm.memoryMb, 0),
+    measured: vms.filter((vm) => vm.cpuPercent != null).length,
+    busy: vms.filter((vm) => (vm.cpuPercent ?? 0) >= 80).length,
+    top: vms.slice(0, 10),
+  }
+  live.llm.gateway = { inFlight: Math.max(0, Math.round(9 + wave(1, 17) * 7 + noise(Math.floor(nowMs / 10_000)) * 4)), maxInFlight: 64, reportedAt: live.generatedAt }
+  return live
+}
+
+/** 상세 패널의 VM 최근 1시간. 1분 간격 60점이고, 이름에서 고른 값으로 서버마다 모양이 다르다. */
+export function liveVmMetricsFixture(vmId: string, nowMs = Date.now()): Schemas['VmMetricsResponse'] {
+  const seed = [...vmId].reduce((total, char) => total + char.charCodeAt(0), 0)
+  const level = (seed % 70) / 100 + 0.1
+  const lastMinute = Math.floor(nowMs / 60_000) * 60_000
+  return {
+    timeframe: 'HOUR',
+    fetchedAt: new Date(nowMs).toISOString(),
+    available: true,
+    unavailableReason: null,
+    points: Array.from({ length: 60 }, (_value, index) => {
+      const wave = Math.sin((index + seed) / 6) * 0.15 + Math.sin((index + seed) / 2.3) * 0.05
+      const climb = index > 40 ? (index - 40) * 0.012 : 0
+      return {
+        time: new Date(lastMinute - (59 - index) * 60_000).toISOString(),
+        cpu: Math.min(1, Math.max(0, level + wave + climb)),
+        memBytes: (1800 + Math.round(Math.sin(index / 9) * 200) + index * 6) * 1024 * 1024,
+        memHostBytes: (2100 + index * 6) * 1024 * 1024,
+        maxmemBytes: 4096 * 1024 * 1024,
+        netinBps: 80_000 + Math.round(Math.abs(Math.sin(index / 4)) * 400_000),
+        netoutBps: 30_000 + Math.round(Math.abs(Math.cos(index / 5)) * 150_000),
+        diskReadBps: 10_000 + Math.round(Math.abs(Math.sin(index / 7)) * 90_000),
+        diskWriteBps: 20_000 + Math.round(Math.abs(Math.cos(index / 3)) * 260_000),
+      }
+    }),
+  }
+}
+
+const DEMO_MODELS = ['pickle-general', 'pickle-coder', 'gpt-5-mini', 'claude-haiku']
+
+/** 상세 패널의 최근 요청. 같은 사람에게는 같은 모양을 주고 최근 것부터 놓는다. */
+export function liveRequestsFixture(userId: string | null, nowMs = Date.now()): AdminLiveRequests {
+  const seed = [...(userId ?? 'none')].reduce((total, char) => total + char.charCodeAt(0), 0)
+  const requests = Array.from({ length: 12 }, (_value, index) => {
+    const kind = (seed + index * 7) % 11
+    const status = kind === 0 ? 'RATE_LIMITED' : kind === 5 ? 'UPSTREAM_ERROR' : 'OK'
+    return {
+      requestedAt: new Date(nowMs - (4 + index * 70 + (seed % 30)) * 1000).toISOString(),
+      keyName: index % 4 === 3 ? '과제용 키' : '실습 키',
+      model: DEMO_MODELS[(seed + index) % DEMO_MODELS.length],
+      status,
+      errorType: status === 'OK' ? null : status === 'RATE_LIMITED' ? 'rate_limit' : 'upstream_timeout',
+      inputTokens: status === 'RATE_LIMITED' ? 0 : 400 + ((seed * (index + 3)) % 2600),
+      outputTokens: status === 'OK' ? 80 + ((seed * (index + 5)) % 900) : 0,
+      latencyMs: status === 'RATE_LIMITED' ? 4 : 600 + ((seed * (index + 1)) % 9000),
+    }
+  })
+  return { generatedAt: new Date(nowMs).toISOString(), requests }
+}
+
+type Schemas = components['schemas']
+
 export const liveUsageHandlers: RequestHandler[] = [
   http.get('*/api/v1/admin/live-usage', ({ request }) => {
     const url = new URL(request.url)
@@ -65,11 +174,32 @@ export const liveUsageHandlers: RequestHandler[] = [
     if (!actor || !canQueryWork(actor, ['llm.observe'], { orgId }, SYS_READERS)) {
       return problemResponse({ status: 403, title: '접근 권한이 없어요', code: 'ACCESS_DENIED' })
     }
-    const live = liveUsageFixture()
+    const live = import.meta.env.MODE === 'test' ? liveUsageFixture() : liveUsageDemo()
     if (orgId && orgId !== COURSE_REPORT_ORG_ID) {
       live.llm.topConsumers = []
       live.vms = { ...live.vms, total: 0, running: 0, runningVcpu: 0, runningMemoryMb: 0, measured: 0, busy: 0, complete: true, top: [] }
     }
     return HttpResponse.json(live)
+  }),
+  http.get('*/api/v1/admin/live-usage/vms/:vmId/metrics', ({ params, request }) => {
+    const token = request.headers.get('Authorization')?.replace('Bearer ', '') ?? ''
+    const profile = ACCESS_TOKENS[token]
+    const actor = profile ? mockAuthorityActor(profile) : null
+    const orgId = new URL(request.url).searchParams.get('orgId')
+    if (!actor || !canQueryWork(actor, ['llm.observe'], { orgId }, SYS_READERS)) {
+      return problemResponse({ status: 403, title: '접근 권한이 없어요', code: 'ACCESS_DENIED' })
+    }
+    return HttpResponse.json(liveVmMetricsFixture(String(params.vmId)))
+  }),
+  http.get('*/api/v1/admin/live-usage/requests', ({ request }) => {
+    const url = new URL(request.url)
+    const token = request.headers.get('Authorization')?.replace('Bearer ', '') ?? ''
+    const profile = ACCESS_TOKENS[token]
+    const actor = profile ? mockAuthorityActor(profile) : null
+    const orgId = url.searchParams.get('orgId')
+    if (!actor || !canQueryWork(actor, ['llm.observe'], { orgId }, SYS_READERS)) {
+      return problemResponse({ status: 403, title: '접근 권한이 없어요', code: 'ACCESS_DENIED' })
+    }
+    return HttpResponse.json(liveRequestsFixture(url.searchParams.get('userId')))
   }),
 ]

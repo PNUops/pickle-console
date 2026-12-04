@@ -680,6 +680,8 @@ export type AdminLiveUsage = Schemas['AdminLiveUsageResponse']
 export type AdminLiveLlmMinute = Schemas['LiveLlmMinute']
 export type AdminLiveLlmConsumer = Schemas['LiveLlmConsumer']
 export type AdminLiveVm = Schemas['LiveVm']
+export type AdminLiveRequest = Schemas['LiveRequest']
+export type AdminLiveRequests = Schemas['AdminLiveRequestsResponse']
 export type AdminCourseReportList = Schemas['AdminCourseReportListResponse']
 export type AdminCourseReportSummary = Schemas['CourseReportSummary']
 export type AdminCourseReport = Schemas['AdminCourseReportResponse']
@@ -929,6 +931,30 @@ export function fetchAdminLiveUsage(params: { orgId?: string }): Promise<AdminLi
   return guardNetwork(async () => {
     const { data, error } = await api.GET('/admin/live-usage', { params: { query: params } })
     if (!data) throw toApiError(error, '실시간 현황을 불러오지 못했어요.')
+    return data
+  })
+}
+
+/** 실시간 현황 상세 패널: 범위 안 VM의 최근 1시간 사용량. */
+export function fetchAdminLiveVmMetrics(vmId: string, orgId?: string): Promise<VmMetrics> {
+  return guardNetwork(async () => {
+    const { data, error } = await api.GET('/admin/live-usage/vms/{vmId}/metrics', {
+      params: { path: { vmId }, query: { orgId } },
+    })
+    if (!data) throw toApiError(error, '서버 사용량을 불러오지 못했어요.')
+    return data
+  })
+}
+
+/** 실시간 현황 상세 패널: 한 사람이 한 워크스페이스에서 최근 60분 동안 보낸 요청. */
+export function fetchAdminLiveRequests(params: {
+  workspaceId: string
+  userId?: string
+  orgId?: string
+}): Promise<AdminLiveRequests> {
+  return guardNetwork(async () => {
+    const { data, error } = await api.GET('/admin/live-usage/requests', { params: { query: params } })
+    if (!data) throw toApiError(error, '최근 요청을 불러오지 못했어요.')
     return data
   })
 }
