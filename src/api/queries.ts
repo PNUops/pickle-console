@@ -676,6 +676,10 @@ export type LlmUsageQuality = Schemas['LlmUsageQualityResponse']
 export type AdminLlmUsageDays = 7 | 30 | 90
 export type AdminLlmKeysQuery = NonNullable<import('./schema').operations['listAdminLlmKeys']['parameters']['query']>
 export type AdminLlmUsageQuery = NonNullable<import('./schema').operations['getAdminLlmUsage']['parameters']['query']>
+export type AdminLiveUsage = Schemas['AdminLiveUsageResponse']
+export type AdminLiveLlmMinute = Schemas['LiveLlmMinute']
+export type AdminLiveLlmConsumer = Schemas['LiveLlmConsumer']
+export type AdminLiveVm = Schemas['LiveVm']
 export type AdminCourseReportList = Schemas['AdminCourseReportListResponse']
 export type AdminCourseReportSummary = Schemas['CourseReportSummary']
 export type AdminCourseReport = Schemas['AdminCourseReportResponse']
@@ -917,6 +921,14 @@ export function fetchAdminCourseReport(workspaceId: string, params: { orgId?: st
       params: { path: { workspaceId }, query: params },
     })
     if (!data) throw toApiError(error, '수업 리포트를 불러오지 못했어요.')
+    return data
+  })
+}
+
+export function fetchAdminLiveUsage(params: { orgId?: string }): Promise<AdminLiveUsage> {
+  return guardNetwork(async () => {
+    const { data, error } = await api.GET('/admin/live-usage', { params: { query: params } })
+    if (!data) throw toApiError(error, '실시간 현황을 불러오지 못했어요.')
     return data
   })
 }
