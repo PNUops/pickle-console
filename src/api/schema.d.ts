@@ -1197,6 +1197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/llm/usage/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 관리자 LLM 사용량 CSV 내보내기
+         * @description KST 일별 rollup을 일자, 기관, 공개 모델별 행으로 내려받아요. 기간은 시작일과 종료일을 포함해 최대 366일이고 종료일은 오늘(KST)까지 선택할 수 있어요. 조회 범위와 금액 열 마스킹은 사용량 통계와 같아요. 금액을 읽을 수 없거나 가격이 매겨진 요청이 없는 행의 금액 열은 비어 있어요. 응답은 UTF-8 BOM으로 시작하고 서버에 모아 두지 않고 스트리밍해요.
+         */
+        get: operations["exportAdminLlmUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/llm/usage/performance": {
         parameters: {
             query?: never;
@@ -8070,11 +8090,25 @@ export interface components {
         };
         /** @description 켜져 있는 VM 하나의 현재 사용률 */
         LiveVm: {
+            /** @description 바쁜 VM인지 */
+            busy: boolean;
+            /**
+             * Format: double
+             * @description 최근 1시간 평균 CPU(%). 저장한 5분 표본으로 계산하고 표본이 없으면 null
+             */
+            cpuAvg1h?: number | null;
+            /**
+             * Format: double
+             * @description 최근 7일 평균 CPU(%). 켜져 있던 동안의 표본으로 계산하고 표본이 없으면 null
+             */
+            cpuAvg7d?: number | null;
             /**
              * Format: double
              * @description CPU 사용률(%). 할당 vCPU 대비이고 읽지 못하면 null
              */
             cpuPercent?: number | null;
+            /** @description 노는 VM인지 */
+            idle: boolean;
             /**
              * Format: int32
              * @description 할당 메모리(MB)
@@ -8087,6 +8121,11 @@ export interface components {
             memoryPercent?: number | null;
             /** @description VM 이름 */
             name: string;
+            /**
+             * Format: double
+             * @description 최근 7일 동안 표본이 있는 시간(시간). 켜져 있던 시간과 거의 같아요.
+             */
+            observedHours7d: number;
             /** @description 소유자 이름. 소유자가 없으면 null */
             ownerName?: string | null;
             /**
@@ -8111,11 +8150,16 @@ export interface components {
         LiveVms: {
             /**
              * Format: int32
-             * @description CPU 사용률이 80% 이상인 VM 수
+             * @description 바쁜 VM 수. 최근 1시간 평균 CPU가 80% 이상이에요. 1시간 기록이 30분보다 짧으면 현재 값으로 판단해요.
              */
             busy: number;
             /** @description 켜져 있는 VM 중 사용률을 읽지 못한 VM이 있으면 false */
             complete: boolean;
+            /**
+             * Format: int32
+             * @description 노는 VM 수. 최근 7일 동안 24시간 넘게 켜져 있었고 그동안 평균 CPU가 2% 미만이에요.
+             */
+            idle: number;
             /**
              * Format: int32
              * @description 하이퍼바이저에서 사용률을 읽은 VM 수
@@ -8136,7 +8180,7 @@ export interface components {
              * @description 켜져 있는 VM의 vCPU 합
              */
             runningVcpu: number;
-            /** @description CPU 사용률이 높은 VM. 최대 10개이고 사용률을 읽지 못한 VM은 뒤에 와요. */
+            /** @description 켜져 있는 VM 전체. CPU 사용률이 높은 순서이고 사용률을 읽지 못한 VM은 뒤에 와요. */
             top: components["schemas"]["LiveVm"][];
             /**
              * Format: int32
@@ -14589,6 +14633,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AdminLlmUsageResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    exportAdminLlmUsage: {
+        parameters: {
+            query: {
+                /** @description 시작일이에요(KST, 포함). */
+                from: string;
+                /** @description 종료일이에요(KST, 포함). */
+                to: string;
+                /** @description 조회할 기관이에요. 기관 계층에서는 맡은 기관만 지정할 수 있어요. */
+                orgId?: string;
+                /** @description 행을 key 단계로 좁힐 workspace 공개 ID */
+                workspaceId?: string;
+                /** @description 공개 모델 이름이에요. 지정하면 해당 모델의 행만 내보내요. */
+                model?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV 파일 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description 오류: 상태 코드와 무관하게 Problem 형태 */

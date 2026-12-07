@@ -44,13 +44,13 @@ export function liveUsageFixture(nowMs = Date.now()): AdminLiveUsage {
       gateway: { inFlight: 5, maxInFlight: 64, reportedAt: ago(3) },
     },
     vms: {
-      total: 14, running: 9, runningVcpu: 22, runningMemoryMb: 49_152, measured: 8, busy: 2, complete: false,
+      total: 14, running: 9, runningVcpu: 22, runningMemoryMb: 49_152, measured: 8, busy: 1, idle: 2, complete: false,
       top: [
-        { vmId: uuid(9301), name: 'agent-lab-01', ownerName: '이준호', workspaceName: '에이전틱AI프로젝트', vcpu: 2, memoryMb: 4096, cpuPercent: 97.4, memoryPercent: 71.2, uptimeSeconds: 5_400 },
-        { vmId: uuid(9302), name: 'render-node', ownerName: '오하늘', workspaceName: '컴퓨터그래픽스', vcpu: 4, memoryMb: 8192, cpuPercent: 83.1, memoryPercent: 88.5, uptimeSeconds: 190_000 },
-        { vmId: uuid(9303), name: 'capstone-web', ownerName: '정민재', workspaceName: '캡스톤디자인', vcpu: 2, memoryMb: 4096, cpuPercent: 12.6, memoryPercent: 43.0, uptimeSeconds: 12_000 },
-        { vmId: uuid(9304), name: 'seo-practice', ownerName: '서예린', workspaceName: '에이전틱AI프로젝트', vcpu: 1, memoryMb: 2048, cpuPercent: 0.8, memoryPercent: 22.4, uptimeSeconds: 900 },
-        { vmId: uuid(9305), name: 'data-lit-01', ownerName: null, workspaceName: '데이터 리터러시의 이해', vcpu: 2, memoryMb: 4096, cpuPercent: null, memoryPercent: null, uptimeSeconds: null },
+        { vmId: uuid(9301), name: 'agent-lab-01', ownerName: '이준호', workspaceName: '에이전틱AI프로젝트', vcpu: 2, memoryMb: 4096, cpuPercent: 97.4, memoryPercent: 71.2, uptimeSeconds: 5_400, cpuAvg1h: 91.3, cpuAvg7d: 44.2, observedHours7d: 30, busy: true, idle: false },
+        { vmId: uuid(9302), name: 'render-node', ownerName: '오하늘', workspaceName: '컴퓨터그래픽스', vcpu: 4, memoryMb: 8192, cpuPercent: 83.1, memoryPercent: 92.5, uptimeSeconds: 190_000, cpuAvg1h: 62.4, cpuAvg7d: 35.1, observedHours7d: 52.5, busy: false, idle: false },
+        { vmId: uuid(9303), name: 'capstone-web', ownerName: '정민재', workspaceName: '캡스톤디자인', vcpu: 2, memoryMb: 4096, cpuPercent: 12.6, memoryPercent: 43.0, uptimeSeconds: 12_000, cpuAvg1h: 9.8, cpuAvg7d: 11.4, observedHours7d: 3.3, busy: false, idle: false },
+        { vmId: uuid(9304), name: 'seo-practice', ownerName: '서예린', workspaceName: '에이전틱AI프로젝트', vcpu: 1, memoryMb: 2048, cpuPercent: 0.8, memoryPercent: 22.4, uptimeSeconds: 900, cpuAvg1h: 0.6, cpuAvg7d: 0.4, observedHours7d: 140.5, busy: false, idle: true },
+        { vmId: uuid(9305), name: 'data-lit-01', ownerName: null, workspaceName: '데이터 리터러시의 이해', vcpu: 2, memoryMb: 4096, cpuPercent: null, memoryPercent: null, uptimeSeconds: null, cpuAvg1h: null, cpuAvg7d: 0.9, observedHours7d: 96, busy: false, idle: true },
       ],
     },
   }
@@ -93,11 +93,22 @@ export function liveUsageDemo(nowMs = Date.now()): AdminLiveUsage {
     ...extraVms.map(([name, ownerName, workspaceName, vcpu, memoryMb, cpu], index) => ({
       vmId: uuid(9320 + index), name, ownerName, workspaceName, vcpu, memoryMb,
       cpuPercent: cpu, memoryPercent: 30 + index * 9, uptimeSeconds: 3_600 * (index + 2),
+      cpuAvg1h: cpu, cpuAvg7d: index === 4 ? 1.1 : cpu * 0.8, observedHours7d: 20 + index * 30, busy: false, idle: false,
     })),
-  ].map((vm, index) => vm.cpuPercent == null ? vm : {
+    ...(['quiz-bot', 'team7-server', 'old-capstone'] as const).map((name, index) => ({
+      vmId: uuid(9340 + index), name, ownerName: ['박지민', '윤서아', '정민재'][index], workspaceName: '캡스톤디자인',
+      vcpu: 2, memoryMb: 4096, cpuPercent: 0.3 + index * 0.2, memoryPercent: 55 + index * 7, uptimeSeconds: 86_400 * (6 - index),
+      cpuAvg1h: 0.4 + index * 0.2, cpuAvg7d: 0.2 + index * 0.3, observedHours7d: 160 - index * 40, busy: false, idle: true,
+    })),
+  ].map((vm, index) => vm.cpuPercent == null || vm.idle ? vm : {
     ...vm,
     cpuPercent: Math.min(100, Math.max(0, vm.cpuPercent + wave(index, 23 + index * 3) * 12 + (noise(Math.floor(nowMs / 10_000) + index) - 0.5) * 8)),
     memoryPercent: Math.min(100, Math.max(0, (vm.memoryPercent ?? 0) + wave(index + 3, 60) * 4)),
+  }).map((vm) => {
+    if (vm.cpuPercent == null || vm.idle) return vm
+    const cpuAvg1h = Math.round(Math.min(100, (vm.cpuAvg1h ?? vm.cpuPercent) * 0.7 + vm.cpuPercent * 0.3) * 10) / 10
+    const idle = (vm.cpuAvg7d ?? 100) < 2 && vm.observedHours7d >= 24
+    return { ...vm, cpuAvg1h, busy: cpuAvg1h >= 80, idle: idle && cpuAvg1h < 80 }
   })
   vms.sort((a, b) => (b.cpuPercent ?? -1) - (a.cpuPercent ?? -1))
   live.vms = {
@@ -105,8 +116,9 @@ export function liveUsageDemo(nowMs = Date.now()): AdminLiveUsage {
     total: 18, running: vms.length, runningVcpu: vms.reduce((total, vm) => total + vm.vcpu, 0),
     runningMemoryMb: vms.reduce((total, vm) => total + vm.memoryMb, 0),
     measured: vms.filter((vm) => vm.cpuPercent != null).length,
-    busy: vms.filter((vm) => (vm.cpuPercent ?? 0) >= 80).length,
-    top: vms.slice(0, 10),
+    busy: vms.filter((vm) => vm.busy).length,
+    idle: vms.filter((vm) => vm.idle).length,
+    top: vms,
   }
   live.llm.gateway = { inFlight: Math.max(0, Math.round(9 + wave(1, 17) * 7 + noise(Math.floor(nowMs / 10_000)) * 4)), maxInFlight: 64, reportedAt: live.generatedAt }
   return live
@@ -177,7 +189,7 @@ export const liveUsageHandlers: RequestHandler[] = [
     const live = import.meta.env.MODE === 'test' ? liveUsageFixture() : liveUsageDemo()
     if (orgId && orgId !== COURSE_REPORT_ORG_ID) {
       live.llm.topConsumers = []
-      live.vms = { ...live.vms, total: 0, running: 0, runningVcpu: 0, runningMemoryMb: 0, measured: 0, busy: 0, complete: true, top: [] }
+      live.vms = { ...live.vms, total: 0, running: 0, runningVcpu: 0, runningMemoryMb: 0, measured: 0, busy: 0, idle: 0, complete: true, top: [] }
     }
     return HttpResponse.json(live)
   }),
