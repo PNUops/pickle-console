@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { fetchAuditLogs, type AuditLogView } from '../api/queries'
+import { fetchAuditLogsByCursor, type AuditLogView } from '../api/queries'
 import { useAuth } from '../auth/auth-context'
 import { hasAnyWork, hasWork, SYS_READERS } from '../auth/institution-authority'
 import { FilterBar } from '../components/FilterBar'
@@ -13,7 +13,6 @@ import {
   EmptyState,
   Input,
   Modal,
-  Pagination,
   Select,
   Spinner,
   Table,
@@ -30,7 +29,6 @@ import { useDebouncedValue } from '../lib/use-debounced-value'
 import { AUDIT_ACTION_LABELS, labelForAuditAction } from '../lib/status'
 import { useAdminScope } from '../lib/use-admin-scope'
 import { useListUrl } from '../lib/use-list-url'
-import { listPage } from '../lib/list-url'
 import { adminPaths } from '../lib/paths'
 import { isUuid } from '../lib/validation'
 
@@ -66,7 +64,6 @@ export function AdminAuditPage() {
   const actorEmail = params.get('actorEmail') ?? ''
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
-  const page = listPage(params.get('page'))
   const rawTargetOrgId = params.get('targetOrgId') || undefined
   const targetOrgId = rawTargetOrgId && isUuid(rawTargetOrgId) ? rawTargetOrgId.toLowerCase() : rawTargetOrgId
   const targetType = params.get('targetType') || undefined
@@ -77,34 +74,46 @@ export function AdminAuditPage() {
   // 입력은 즉시 에코하되 쿼리 키는 디바운스된 값으로만 바꿔 타이핑마다
   // 요청이 나가지 않게 한다.
   const debouncedActorEmail = useDebouncedValue(actorEmail)
+  const filters = {
+    action: action ?? null,
+    actorEmail: debouncedActorEmail || null,
+    from: from || null,
+    to: to || null,
+    orgId: activeOrgId ?? null,
+    targetOrgId: targetOrgId ?? null, targetType: targetType ?? null, targetId: targetId ?? null,
+  }
+  // The log keeps growing, so pages are positions, not numbers: each entry is the
+  // cursor that opened that page (the first page has none). The trail lives in
+  // memory and starts over whenever a filter changes; a page number in the URL
+  // could not name the same rows a minute later.
+  const filterKey = JSON.stringify(filters)
+  const [trail, setTrail] = useState<{ filterKey: string; cursors: (string | undefined)[] }>({ filterKey, cursors: [undefined] })
+  const cursors = trail.filterKey === filterKey ? trail.cursors : [undefined]
+  const cursor = cursors[cursors.length - 1]
 
   const logs = useQuery({
-    queryKey: [
-      'admin',
-      'audit',
-      {
-        action: action ?? null,
-        actorEmail: debouncedActorEmail || null,
-        from: from || null,
-        to: to || null,
-        orgId: activeOrgId ?? null,
-        targetOrgId: targetOrgId ?? null, targetType: targetType ?? null, targetId: targetId ?? null,
-        page,
-      },
-    ],
+    queryKey: ['admin', 'audit', 'cursor', filters, cursor ?? null],
     queryFn: () =>
-      fetchAuditLogs({
+      fetchAuditLogsByCursor({
         action,
         actorEmail: debouncedActorEmail || undefined,
         from: from || undefined,
         to: to || undefined,
         orgId: activeOrgId,
         targetOrgId, targetType, targetId,
-        page,
+        cursor,
         size: PAGE_SIZE,
       }),
     enabled: canReadActive && targetAllowed,
+    // Moving between pages keeps the current rows on screen until the next page
+    // arrives; a filter change does not, because those rows no longer match.
+    placeholderData: (previous, previousQuery) =>
+      JSON.stringify(previousQuery?.queryKey[3]) === filterKey ? previous : undefined,
   })
+  const moving = logs.isFetching && logs.isPlaceholderData
+  const goNext = (next: string) => setTrail({ filterKey, cursors: [...cursors, next] })
+  const goBack = () => setTrail({ filterKey, cursors: cursors.slice(0, -1) })
+  const goFirst = () => setTrail({ filterKey, cursors: [undefined] })
 
   if (!canReadActive || !targetAllowed) {
     return (
@@ -262,12 +271,15 @@ export function AdminAuditPage() {
               </TBody>
             </Table>
           </Card>
-          <Pagination
-            page={logs.data.page}
-            totalPages={logs.data.totalPages}
-            onPageChange={(nextPage) => change({ page: nextPage })}
-          />
         </>
+      )}
+      {logs.isSuccess && (cursors.length > 1 || logs.data.hasNext) && (
+        <nav aria-label="감사 로그 쪽 이동" className="flex flex-wrap items-center justify-end gap-2">
+          <span className="text-sm text-neutral-500">{cursors.length}쪽</span>
+          <Button size="sm" variant="secondary" disabled={moving || cursors.length === 1} onClick={goFirst}>최신 기록으로</Button>
+          <Button size="sm" variant="secondary" disabled={moving || cursors.length === 1} onClick={goBack}>이전</Button>
+          <Button size="sm" variant="secondary" disabled={moving || !logs.data.hasNext || !logs.data.nextCursor} onClick={() => { if (logs.data.nextCursor) goNext(logs.data.nextCursor) }}>다음</Button>
+        </nav>
       )}
       {selected && <Modal open title="감사 기록 상세" onClose={() => setSelected(null)} className="max-w-3xl"><div className="space-y-4">
         <p className="text-sm">{formatDateTime(selected.createdAt)} · {labelForAuditAction(selected.action)} · {selected.actorName ?? '시스템'}</p>

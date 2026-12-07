@@ -159,6 +159,7 @@ export type ProvisioningTaskKind = Schemas['ProvisioningTaskKind']
 export type ProvisioningTaskStatus = Schemas['ProvisioningTaskStatus']
 export type AuditLogView = Schemas['AuditLogViewResponse']
 export type AuditLogPage = Schemas['PageResponseAuditLogViewResponse']
+export type AuditLogCursorPage = Schemas['CursorPageResponseAuditLogViewResponse']
 export type ActivityEntry = Schemas['ActivityEntryResponse']
 export type ActivityPage = Schemas['PageResponseActivityEntryResponse']
 export type SettingView = Schemas['SettingView']
@@ -2472,6 +2473,26 @@ export function fetchAuditLogs(params: {
 } = {}): Promise<AuditLogPage> {
   return guardNetwork(async () => {
     const { data, error } = await api.GET('/admin/audit', { params: { query: params } })
+    if (!data) throw toApiError(error, '감사 로그를 불러오지 못했어요.')
+    return data
+  })
+}
+
+/** Keyset reading of the audit log: same filters as {@link fetchAuditLogs}, no total count. */
+export function fetchAuditLogsByCursor(params: {
+  actorEmail?: string
+  action?: string
+  targetType?: string
+  targetId?: string
+  targetOrgId?: string
+  from?: string
+  to?: string
+  orgId?: string
+  cursor?: string
+  size?: number
+} = {}): Promise<AuditLogCursorPage> {
+  return guardNetwork(async () => {
+    const { data, error } = await api.GET('/admin/audit/cursor', { params: { query: params } })
     if (!data) throw toApiError(error, '감사 로그를 불러오지 못했어요.')
     return data
   })

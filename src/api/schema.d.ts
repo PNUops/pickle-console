@@ -76,6 +76,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/audit/cursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 관리자 감사 로그 커서 조회
+         * @description 페이지 번호 조회와 같은 범위와 필터를 쓰고, 기록 시각과 행 순서의 내림차순으로 읽어요. 응답의 nextCursor를 다음 요청의 cursor로 넘기면 마지막 행 바로 뒤부터 이어 읽어요. 페이지 사이에 같은 행이 다시 나오지 않아요. 전체 개수는 제공하지 않아요.
+         */
+        get: operations["listAuditLogsByCursor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/bulk-changes": {
         parameters: {
             query?: never;
@@ -7109,6 +7129,13 @@ export interface components {
         };
         /** @enum {string} */
         CreditLimitReset: "DAILY" | "WEEKLY" | "MONTHLY";
+        CursorPageResponseAuditLogViewResponse: {
+            content: components["schemas"]["AuditLogViewResponse"][];
+            hasNext: boolean;
+            nextCursor?: string | null;
+            /** Format: int32 */
+            size: number;
+        };
         DecideGpuReviewRequest: {
             decision: components["schemas"]["GpuReviewDecision"];
             reason: string;
@@ -12494,6 +12521,7 @@ export interface operations {
     listAuditLogs: {
         parameters: {
             query?: {
+                actorId?: string;
                 actorEmail?: string;
                 action?: string;
                 targetType?: string;
@@ -12518,6 +12546,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseAuditLogViewResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAuditLogsByCursor: {
+        parameters: {
+            query?: {
+                actorId?: string;
+                actorEmail?: string;
+                action?: string;
+                targetType?: string;
+                targetId?: string;
+                from?: string;
+                to?: string;
+                orgId?: string;
+                targetOrgId?: string;
+                /** @description 이전 응답의 nextCursor 값이에요. 생략하면 가장 최근 행부터 읽어요. */
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CursorPageResponseAuditLogViewResponse"];
                 };
             };
             /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
