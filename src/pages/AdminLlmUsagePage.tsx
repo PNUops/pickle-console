@@ -43,6 +43,7 @@ import {
   type DescriptionItem,
 } from '../components/ui'
 import { ObservationMoment } from '../components/OpenRouterCredits'
+import { UsageCsvExport } from '../components/llm-usage/UsageCsvExport'
 import { formatBytes, formatDateTimeSeconds } from '../lib/format'
 import { CONSUMER_SORTS, CONSUMER_SORT_LABELS, explorationPageSize } from '../lib/llm-exploration'
 import { listPage, withListReturn } from '../lib/list-url'
@@ -1021,6 +1022,13 @@ export function AdminLlmUsagePage() {
           <BreakdownSection data={data} />
           <LimitReviewSection data={data} activeOrgId={scope.activeOrgId} onPage={(value) => change({ reviewPage: value })} />
           <QualitySection quality={data.quality} activeOrgId={scope.activeOrgId} />
+          <UsageCsvExport
+            key={JSON.stringify([data.from, data.to, scopeKey, workspaceKey])}
+            defaultFrom={data.from}
+            today={data.to}
+            orgId={scope.activeOrgId}
+            workspaceId={workspaceId}
+          />
         </>
       )}
     </div>
