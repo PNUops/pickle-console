@@ -7,7 +7,11 @@
  * 여기서 처리한다.
  */
 export function savePem(privateKey: string, fileName: string): void {
-  const blob = new Blob([privateKey], { type: 'application/octet-stream' })
+  saveBlob(new Blob([privateKey], { type: 'application/octet-stream' }), fileName)
+}
+
+/** Saves a blob the page already holds, e.g. a CSV read through the API client. */
+export function saveBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
