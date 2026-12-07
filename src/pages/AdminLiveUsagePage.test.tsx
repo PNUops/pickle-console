@@ -9,7 +9,7 @@ import { currentPath, renderApp } from '../test/render'
 import { agoLabel, uptimeLabel, usageTone } from '../components/live-usage/live-format'
 
 describe('실시간 현황', () => {
-  test('기관 관리자는 메뉴에서 열고 상태와 많이 쓰는 사람, 바쁜 서버를 봐요', async () => {
+  test('기관 관리자는 메뉴에서 열고 상태와 많이 쓰는 사람, 바쁜 서버와 노는 서버를 봐요', async () => {
     server.use(refreshSuccessHandler('access-org-admin', orgAdminUser))
     renderApp('/admin/live-usage')
     const nav = (await screen.findAllByRole('navigation', { name: '관리자 메뉴' }))[0]
@@ -17,7 +17,7 @@ describe('실시간 현황', () => {
 
     expect(await screen.findByRole('heading', { name: '지금 쓰는 사람' })).toBeInTheDocument()
     expect(screen.getByText('LIVE')).toBeInTheDocument()
-    expect(screen.getByText('바쁜 서버 2대')).toBeInTheDocument()
+    expect(screen.getAllByText('바쁜 서버 1대')).toHaveLength(2)
     expect(screen.getByText('LLM 지금 처리 중')).toBeInTheDocument()
     expect(screen.getByText('/ 14대')).toBeInTheDocument()
 
@@ -28,11 +28,19 @@ describe('실시간 현황', () => {
     expect(within(first).getByText('한도 초과 3')).toBeInTheDocument()
     expect(within(first).getByText('방금')).toBeInTheDocument()
 
-    const servers = screen.getByRole('list', { name: 'CPU를 많이 쓰는 서버' })
-    const busy = within(servers).getByRole('button', { name: 'agent-lab-01 자세히 보기' })
-    expect(within(busy).getByText('97%')).toBeInTheDocument()
-    expect(within(busy).getByRole('progressbar', { name: 'agent-lab-01 메모리 사용률' })).toHaveAttribute('aria-valuenow', '71')
-    expect(within(servers).getByText('사용률을 읽지 못했어요.')).toBeInTheDocument()
+    const busy = screen.getByRole('list', { name: '바쁜 서버' })
+    expect(within(busy).getByRole('button', { name: 'agent-lab-01 자세히 보기' })).toBeInTheDocument()
+    expect(within(busy).getByText('91%')).toBeInTheDocument()
+    expect(within(busy).getByText('지금 97%')).toBeInTheDocument()
+    const idle = screen.getByRole('list', { name: '노는 서버' })
+    expect(within(idle).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(idle).getByText('5일 20시간 켜져 있었음')).toBeInTheDocument()
+    expect(within(idle).getByText('0.4%')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: '보통 서버' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /보통 2대/ }))
+    const normal = screen.getByRole('list', { name: '보통 서버' })
+    expect(within(normal).getByText('메모리 93%')).toBeInTheDocument()
+    expect(screen.getByText('며칠째 거의 쓰지 않는 서버가', { exact: false })).toBeInTheDocument()
     expect(screen.getByText('1대의 사용률을 읽지 못했어요.')).toBeInTheDocument()
   })
 

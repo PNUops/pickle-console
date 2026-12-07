@@ -35,3 +35,12 @@ export function usageTone(percent: number | null | undefined): 'danger' | 'warni
   if (percent >= 80) return 'warning'
   return 'normal'
 }
+
+/** 기록 시간: "40분", "5시간", "3일 4시간". */
+export function hoursLabel(hours: number): string {
+  if (hours < 1) return `${Math.round(hours * 60)}분`
+  if (hours < 24) return `${Math.floor(hours)}시간`
+  const days = Math.floor(hours / 24)
+  const rest = Math.floor(hours - days * 24)
+  return rest > 0 ? `${days}일 ${rest}시간` : `${days}일`
+}
