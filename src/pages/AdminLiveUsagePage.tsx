@@ -12,6 +12,7 @@ import { useAuth } from '../auth/auth-context'
 import { canQueryWork, SYS_READERS } from '../auth/institution-authority'
 import { formatCount, formatMemoryGb, formatTokens } from '../components/course-report/course-report-format'
 import { Gauge, RequestFlowChart, Ring, Sparkline } from '../components/live-usage/LiveCharts'
+import { ServerHealth } from '../components/live-usage/ServerHealth'
 import { agoLabel, clockLabel, LIVE_REFRESH_MS, uptimeLabel, usageTone } from '../components/live-usage/live-format'
 import { Alert, Card, Drawer, LinkButton, PageHeader, Spinner } from '../components/ui'
 import { cn } from '../lib/cn'
@@ -64,25 +65,19 @@ export function AdminLiveUsagePage() {
 interface LiveHistory {
   at: string | null
   inFlight: number[]
-  cpu: Record<string, number[]>
 }
 
-/** 응답마다 게이트웨이 처리 중 건수와 서버별 CPU를 쌓아 짧은 추세를 만든다. */
+/** 응답마다 게이트웨이 처리 중 건수를 쌓아 짧은 추세를 만든다. */
 function useLiveHistory(data: AdminLiveUsage | undefined): LiveHistory {
-  const [history, setHistory] = useState<LiveHistory>({ at: null, inFlight: [], cpu: {} })
+  const [history, setHistory] = useState<LiveHistory>({ at: null, inFlight: [] })
   useEffect(() => {
     if (!data) return
     setHistory((previous) => {
       if (previous.at === data.generatedAt) return previous
       const push = (list: number[] | undefined, value: number) => [...(list ?? []), value].slice(-HISTORY_SAMPLES)
-      const cpu: Record<string, number[]> = {}
-      for (const vm of data.vms.top) {
-        if (vm.cpuPercent != null) cpu[vm.vmId] = push(previous.cpu[vm.vmId], vm.cpuPercent)
-      }
       return {
         at: data.generatedAt,
         inFlight: data.llm.gateway ? push(previous.inFlight, data.llm.gateway.inFlight) : previous.inFlight,
-        cpu,
       }
     })
   }, [data])
@@ -174,6 +169,7 @@ function Live({ data, history, orgId }: { data: AdminLiveUsage; history: LiveHis
                 : <>최근 15분 동안 요청을 보낸 키가 없어요. </>}
               서버는 <strong>{formatCount(vms.running)}대</strong>가 켜져 있고
               {vms.busy > 0 ? <> 그중 <strong>{vms.busy}대</strong>가 바빠요.</> : <> 바쁜 서버는 없어요.</>}
+              {vms.idle > 0 && <> 며칠째 거의 쓰지 않는 서버가 <strong>{vms.idle}대</strong> 있어요.</>}
             </p>
             <p className="type-caption mt-1 text-foreground-muted">
               AI 요청은 끝난 뒤에 기록돼요.
@@ -295,6 +291,7 @@ function Live({ data, history, orgId }: { data: AdminLiveUsage; history: LiveHis
                 value={`${formatCount(vms.busy)}대`}
                 tone={vms.busy > 0 ? 'warn' : undefined}
               />
+              <ResourceStat label="노는 서버" value={`${formatCount(vms.idle)}대`} />
             </dl>
           </div>
           <div className="mt-5 border-t border-neutral-100 pt-4">
@@ -315,31 +312,7 @@ function Live({ data, history, orgId }: { data: AdminLiveUsage; history: LiveHis
         </Card>
       </div>
 
-      <Card className="p-5">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-foreground-primary">서버 지도</h2>
-            <p className="type-caption mt-0.5 text-foreground-muted">
-              CPU를 많이 쓰는 순서예요. 최대 10대. 작은 선은 이 화면을 연 뒤의 CPU 변화예요. 누르면 자세히 보여 줘요.
-            </p>
-          </div>
-          <div className="flex gap-3 text-xs text-foreground-secondary">
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-primary-500" />보통</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-warning-500" />80% 이상</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-danger-500" />95% 이상</span>
-          </div>
-        </div>
-        {vms.top.length === 0 ? (
-          <p className="text-sm text-foreground-muted">켜져 있는 서버가 없어요.</p>
-        ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5" aria-label="CPU를 많이 쓰는 서버">
-            {vms.top.map((vm) => (
-              <VmTile key={vm.vmId} vm={vm} trend={history.cpu[vm.vmId] ?? []}
-                onOpen={() => setSelected({ kind: 'vm', id: vm.vmId })} />
-            ))}
-          </ul>
-        )}
-      </Card>
+      <ServerHealth vms={vms} onOpen={(vm) => setSelected({ kind: 'vm', id: vm.vmId })} />
 
       <Card className="p-5">
         <h2 className="text-base font-semibold text-foreground-primary">지금 많이 쓰는 사람</h2>
@@ -445,68 +418,6 @@ const TILE_TONES = {
   warning: { text: 'text-warning-700', border: 'border-warning-200 bg-warning-50/40', bar: 'bg-warning-500', line: 'text-warning-500' },
   normal: { text: 'text-neutral-900', border: 'border-neutral-200', bar: 'bg-primary-500', line: 'text-primary-500' },
 } as const
-
-function VmTile({ vm, trend, onOpen }: { vm: AdminLiveVm; trend: number[]; onOpen: () => void }) {
-  const measured = vm.cpuPercent != null
-  const tone = TILE_TONES[usageTone(vm.cpuPercent)]
-  return (
-    <li>
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={`${vm.name} 자세히 보기`}
-      className={cn(
-        'flex size-full flex-col rounded-xl border p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary-600',
-        measured ? tone.border : 'border-dashed border-neutral-200 bg-neutral-50',
-      )}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-semibold text-foreground-primary" title={vm.name}>{vm.name}</div>
-          <div className="type-caption truncate text-foreground-muted">{vm.ownerName ?? '소유자 없음'}, {vm.workspaceName}</div>
-        </div>
-        <span className={cn('text-xl font-bold tabular-nums', measured ? tone.text : 'text-neutral-400')}>
-          {measured ? `${Math.round(vm.cpuPercent!)}%` : '?'}
-        </span>
-      </div>
-      {measured ? (
-        <>
-          <div className="mt-2 h-8">
-            {trend.length > 1
-              ? <Sparkline values={trend} max={100} className={tone.line} height={32} />
-              : <div className="flex h-full items-end"><div className="h-px w-full bg-neutral-200" /></div>}
-          </div>
-          <UsageLine label="메모리" percent={vm.memoryPercent} name={vm.name} />
-        </>
-      ) : (
-        <p className="type-caption mt-3 text-foreground-muted">사용률을 읽지 못했어요.</p>
-      )}
-      <div className="type-caption mt-2 flex justify-between text-foreground-muted">
-        <span>CPU {vm.vcpu}개, {formatMemoryGb(vm.memoryMb)}</span>
-        <span>{uptimeLabel(vm.uptimeSeconds)}째</span>
-      </div>
-    </button>
-    </li>
-  )
-}
-
-function UsageLine({ label, percent, name }: { label: string; percent: number | null | undefined; name: string }) {
-  if (percent == null) return null
-  const shown = Math.min(100, Math.max(0, percent))
-  const tone = TILE_TONES[usageTone(percent)]
-  return (
-    <div className="mt-2">
-      <div className="type-caption flex justify-between text-foreground-secondary">
-        <span>{label}</span>
-        <span className="tabular-nums">{Math.round(percent)}%</span>
-      </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-100" role="progressbar" aria-label={`${name} ${label} 사용률`}
-        aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shown)}>
-        <div className={cn('h-full rounded-full transition-[width] duration-700', tone.bar)} style={{ width: `${shown}%` }} />
-      </div>
-    </div>
-  )
-}
 
 function ConsumerBar({
   rank,
