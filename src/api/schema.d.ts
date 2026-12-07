@@ -1197,6 +1197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/llm/usage/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 관리자 LLM 사용량 CSV 내보내기
+         * @description KST 일별 rollup을 일자, 기관, 공개 모델별 행으로 내려받아요. 기간은 시작일과 종료일을 포함해 최대 366일이고 종료일은 오늘(KST)까지 선택할 수 있어요. 조회 범위와 금액 열 마스킹은 사용량 통계와 같아요. 금액을 읽을 수 없거나 가격이 매겨진 요청이 없는 행의 금액 열은 비어 있어요. 응답은 UTF-8 BOM으로 시작하고 서버에 모아 두지 않고 스트리밍해요.
+         */
+        get: operations["exportAdminLlmUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/llm/usage/performance": {
         parameters: {
             query?: never;
@@ -14613,6 +14633,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AdminLlmUsageResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    exportAdminLlmUsage: {
+        parameters: {
+            query: {
+                /** @description 시작일이에요(KST, 포함). */
+                from: string;
+                /** @description 종료일이에요(KST, 포함). */
+                to: string;
+                /** @description 조회할 기관이에요. 기관 계층에서는 맡은 기관만 지정할 수 있어요. */
+                orgId?: string;
+                /** @description 행을 key 단계로 좁힐 workspace 공개 ID */
+                workspaceId?: string;
+                /** @description 공개 모델 이름이에요. 지정하면 해당 모델의 행만 내보내요. */
+                model?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV 파일 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description 오류: 상태 코드와 무관하게 Problem 형태 */

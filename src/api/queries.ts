@@ -959,6 +959,30 @@ export function fetchAdminLiveRequests(params: {
   })
 }
 
+/** Query of the CSV export: inclusive KST dates plus the screen's own scope filters. */
+export type AdminLlmUsageExportQuery = {
+  from: string
+  to: string
+  orgId?: string
+  workspaceId?: string
+  model?: string
+}
+
+/**
+ * Downloads the daily usage rows as CSV. The request goes through the API client
+ * so the bearer token and session refresh apply; a plain link could not carry them.
+ */
+export function downloadAdminLlmUsageCsv(params: AdminLlmUsageExportQuery): Promise<Blob> {
+  return guardNetwork(async () => {
+    const { data, error } = await api.GET('/admin/llm/usage/export', {
+      params: { query: params },
+      parseAs: 'blob',
+    })
+    if (!data) throw toApiError(error, 'LLM 사용량 CSV를 내려받지 못했어요.')
+    return data
+  })
+}
+
 export function fetchAdminLlmPerformance(params: { orgId?: string; days?: 7 | 30 | 90 }): Promise<AdminLlmPerformance> {
   return guardNetwork(async () => {
     const { data, error } = await api.GET('/admin/llm/usage/performance', {
