@@ -268,3 +268,20 @@ describe('사이드바 하단 참고 링크', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('화면 테마', () => {
+  test('상단 버튼으로 어두운 화면과 밝은 화면을 오가고 선택을 기억한다', async () => {
+    localStorage.removeItem('pickle_theme')
+    renderConsole()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: '어두운 화면으로 전환' }))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    expect(localStorage.getItem('pickle_theme')).toBe('dark')
+
+    await user.click(screen.getByRole('button', { name: '밝은 화면으로 전환' }))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+    expect(localStorage.getItem('pickle_theme')).toBe('light')
+    localStorage.removeItem('pickle_theme')
+  })
+})

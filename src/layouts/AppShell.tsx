@@ -17,6 +17,7 @@ import { CONTACT_URL, DOCS_PATH, FEEDBACK_URL } from '../lib/brand'
 import { cn } from '../lib/cn'
 import { adminPath } from '../lib/paths'
 import { useFocusTrap } from '../lib/use-focus-trap'
+import { useConsoleTheme } from '../lib/theme'
 import { UserMenu } from './UserMenu'
 import { guideNavigationState, guideReturnPath, parseGuidePath } from '../lib/docs-paths'
 import { SIDEBAR_LINK_CLASS as NAV_LINK_BASE, SIDEBAR_GROUP_CLASS, SIDEBAR_ACTIVE_CLASS, SIDEBAR_IDLE_CLASS } from '../lib/sidebar-style'
@@ -117,6 +118,19 @@ const navigationMenuIcon = (
       d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75Zm0 5.25a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 10Zm0 5.25a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z"
       clipRule="evenodd"
     />
+  </svg>
+)
+
+const moonIcon = (
+  <svg viewBox="0 0 20 20" fill="currentColor" className="size-5" aria-hidden="true">
+    <path d="M17.29 13.29A7.5 7.5 0 0 1 6.71 2.71a7.5 7.5 0 1 0 10.58 10.58Z" />
+  </svg>
+)
+
+const sunIcon = (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="size-5" aria-hidden="true">
+    <circle cx="10" cy="10" r="3.5" />
+    <path d="M10 1.75v1.5M10 16.75v1.5M1.75 10h1.5M16.75 10h1.5M4.17 4.17l1.06 1.06M14.77 14.77l1.06 1.06M4.17 15.83l1.06-1.06M14.77 5.23l1.06-1.06" />
   </svg>
 )
 
@@ -266,6 +280,7 @@ export function AppShell({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [drawerRendered, setDrawerRendered] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarCollapsed)
+  const [theme, toggleTheme] = useConsoleTheme()
   const drawerId = useId()
   const desktopSidebarId = useId()
   const drawerRef = useRef<HTMLDivElement>(null)
@@ -471,6 +486,15 @@ export function AppShell({
           <Logo to={home} variant="brand" />
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? '밝은 화면으로 전환' : '어두운 화면으로 전환'}
+            title={theme === 'dark' ? '밝은 화면' : '어두운 화면'}
+            className="cursor-pointer rounded p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-primary-600"
+          >
+            {theme === 'dark' ? sunIcon : moonIcon}
+          </button>
           {notificationsTo && <NotificationBell to={notificationsTo} />}
           <UserMenu />
         </div>
@@ -512,7 +536,7 @@ export function AppShell({
             aria-hidden="true"
             data-testid="mobile-navigation-backdrop"
             className={cn(
-              'absolute inset-x-0 bottom-0 top-14 bg-neutral-950/50 transition-opacity duration-[var(--duration-normal)] ease-standard starting:opacity-0 motion-reduce:transition-none',
+              'absolute inset-x-0 bottom-0 top-14 bg-black/50 transition-opacity duration-[var(--duration-normal)] ease-standard starting:opacity-0 motion-reduce:transition-none',
               drawerOpen ? 'opacity-100' : 'opacity-0',
             )}
             onClick={closeDrawer}
