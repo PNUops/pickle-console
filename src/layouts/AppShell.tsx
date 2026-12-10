@@ -123,7 +123,11 @@ const navigationMenuIcon = (
 
 const moonIcon = (
   <svg viewBox="0 0 20 20" fill="currentColor" className="size-5" aria-hidden="true">
-    <path d="M17.29 13.29A7.5 7.5 0 0 1 6.71 2.71a7.5 7.5 0 1 0 10.58 10.58Z" />
+    <path
+      fillRule="evenodd"
+      d="M7.455 2.004a.75.75 0 0 1 .26.77 7 7 0 0 0 9.958 7.967.75.75 0 0 1 1.067.853A8.5 8.5 0 1 1 6.647 1.921a.75.75 0 0 1 .808.083Z"
+      clipRule="evenodd"
+    />
   </svg>
 )
 
@@ -489,11 +493,11 @@ export function AppShell({
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === 'dark' ? '밝은 화면으로 전환' : '어두운 화면으로 전환'}
-            title={theme === 'dark' ? '밝은 화면' : '어두운 화면'}
-            className="cursor-pointer rounded p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-primary-600"
+            aria-label={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded p-1.5 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-primary-600"
           >
             {theme === 'dark' ? sunIcon : moonIcon}
+            <span>{theme === 'dark' ? '라이트 모드' : '다크 모드'}</span>
           </button>
           {notificationsTo && <NotificationBell to={notificationsTo} />}
           <UserMenu />
