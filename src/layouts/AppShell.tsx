@@ -494,10 +494,10 @@ export function AppShell({
             type="button"
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded p-1.5 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-primary-600"
+            title={theme === 'dark' ? '라이트 모드' : '다크 모드'}
+            className="cursor-pointer rounded p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-primary-600"
           >
             {theme === 'dark' ? sunIcon : moonIcon}
-            <span>{theme === 'dark' ? '라이트 모드' : '다크 모드'}</span>
           </button>
           {notificationsTo && <NotificationBell to={notificationsTo} />}
           <UserMenu />
