@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: 변형은 OS 설정이 아니라 콘솔 셸이 거는 data-theme을 따른다. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /*
  * Pickle design tokens (Tailwind CSS v4 theme).
  *
@@ -230,6 +233,133 @@
     --semantic-focus-ring: var(--color-primary-300);
   }
 
+  /*
+   * 콘솔 다크 모드. 컴포넌트가 palette 단계를 직접 쓰는 곳이 많아서 alias만이
+   * 아니라 palette 자체를 뒤집는다. 밝은 단계(50~300)는 어두운 바탕 위의 옅은
+   * 색조로, 진한 단계(700~950)는 밝은 글자색으로 바꾼다. 500과 600은 흰 글자를
+   * 얹는 버튼 배경이라 그대로 둔다. useConsoleTheme이 콘솔 셸에서만 건다.
+   */
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --color-neutral-50: #0a101c;
+    --color-neutral-100: #172234;
+    --color-neutral-200: #243044;
+    --color-neutral-300: #34425a;
+    --color-neutral-400: #5d6b82;
+    --color-neutral-500: #8f9bb0;
+    --color-neutral-600: #b4bfce;
+    --color-neutral-700: #cdd5e0;
+    --color-neutral-800: #e2e8f0;
+    --color-neutral-900: #eef2f7;
+    --color-neutral-950: #f8fafc;
+    --color-primary-50: rgb(46 139 158 / 0.1);
+    --color-primary-100: rgb(46 139 158 / 0.16);
+    --color-primary-200: rgb(46 139 158 / 0.26);
+    --color-primary-300: rgb(46 139 158 / 0.42);
+    --color-primary-700: #81c7d3;
+    --color-primary-800: #b3dfe6;
+    --color-primary-900: #d7eff2;
+    --color-primary-950: #eff9fa;
+    --color-success-50: rgb(34 197 94 / 0.1);
+    --color-success-100: rgb(34 197 94 / 0.16);
+    --color-success-200: rgb(34 197 94 / 0.26);
+    --color-success-300: rgb(34 197 94 / 0.42);
+    --color-success-700: #86efac;
+    --color-success-800: #bbf7d0;
+    --color-success-900: #dcfce7;
+    --color-warning-50: rgb(245 158 11 / 0.1);
+    --color-warning-100: rgb(245 158 11 / 0.16);
+    --color-warning-200: rgb(245 158 11 / 0.26);
+    --color-warning-300: rgb(245 158 11 / 0.42);
+    --color-warning-700: #fcd34d;
+    --color-warning-800: #fde68a;
+    --color-warning-900: #fef3c7;
+    --color-danger-50: rgb(239 68 68 / 0.1);
+    --color-danger-100: rgb(239 68 68 / 0.16);
+    --color-danger-200: rgb(239 68 68 / 0.26);
+    --color-danger-300: rgb(239 68 68 / 0.42);
+    --color-danger-700: #fca5a5;
+    --color-danger-800: #fecaca;
+    --color-danger-900: #fee2e2;
+    --color-danger-600: #ef4444;
+    --color-info-50: rgb(59 130 246 / 0.1);
+    --color-info-100: rgb(59 130 246 / 0.16);
+    --color-info-200: rgb(59 130 246 / 0.26);
+    --color-info-300: rgb(59 130 246 / 0.42);
+    --color-info-700: #93c5fd;
+    --color-info-800: #bfdbfe;
+    --color-info-900: #dbeafe;
+
+    /* 몇 곳에서 쓰는 Tailwind 기본 palette도 같은 규칙으로 뒤집는다. */
+    --color-amber-50: rgb(245 158 11 / 0.1);
+    --color-amber-100: rgb(245 158 11 / 0.16);
+    --color-amber-200: rgb(245 158 11 / 0.26);
+    --color-amber-700: #fcd34d;
+    --color-amber-800: #fde68a;
+    --color-amber-900: #fef3c7;
+    --color-amber-950: #fef3c7;
+    --color-orange-50: rgb(249 115 22 / 0.1);
+    --color-orange-100: rgb(249 115 22 / 0.16);
+    --color-orange-200: rgb(249 115 22 / 0.26);
+    --color-orange-700: #fdba74;
+    --color-orange-800: #fed7aa;
+    --color-orange-900: #ffedd5;
+    --color-orange-950: #ffedd5;
+    --color-violet-50: rgb(139 92 246 / 0.1);
+    --color-violet-100: rgb(139 92 246 / 0.16);
+    --color-violet-200: rgb(139 92 246 / 0.26);
+    --color-violet-700: #c4b5fd;
+    --color-violet-800: #ddd6fe;
+    --color-violet-900: #ede9fe;
+    --color-violet-950: #ede9fe;
+    --color-indigo-50: rgb(99 102 241 / 0.1);
+    --color-indigo-100: rgb(99 102 241 / 0.16);
+    --color-indigo-200: rgb(99 102 241 / 0.26);
+    --color-indigo-700: #a5b4fc;
+    --color-indigo-800: #c7d2fe;
+    --color-indigo-900: #e0e7ff;
+    --color-indigo-950: #e0e7ff;
+    --color-blue-50: rgb(59 130 246 / 0.1);
+    --color-blue-100: rgb(59 130 246 / 0.16);
+    --color-blue-200: rgb(59 130 246 / 0.26);
+    --color-blue-700: #93c5fd;
+    --color-blue-800: #bfdbfe;
+    --color-blue-900: #dbeafe;
+    --color-blue-950: #dbeafe;
+    --color-cyan-50: rgb(6 182 212 / 0.1);
+    --color-cyan-100: rgb(6 182 212 / 0.16);
+    --color-cyan-200: rgb(6 182 212 / 0.26);
+    --color-cyan-700: #67e8f9;
+    --color-cyan-800: #a5f3fc;
+    --color-cyan-900: #cffafe;
+    --color-cyan-950: #cffafe;
+    --semantic-surface-canvas: #0a101c;
+    --semantic-surface-card: #111a2a;
+    --semantic-surface-subtle: #172234;
+    --semantic-surface-muted: #243044;
+    --semantic-surface-inverse: #f8fafc;
+    --semantic-foreground-primary: #eef2f7;
+    --semantic-foreground-secondary: #cdd5e0;
+    --semantic-foreground-muted: #8f9bb0;
+    --semantic-foreground-disabled: #5d6b82;
+    --semantic-foreground-inverse: #0a101c;
+    --semantic-stroke-default: #34425a;
+    --semantic-stroke-subtle: #243044;
+    --semantic-stroke-strong: #5d6b82;
+    --semantic-brand-fill: #217286;
+    --semantic-brand-fill-hover: #2e8b9e;
+    --semantic-brand-fill-pressed: #4aa7b8;
+    --semantic-brand-foreground: #81c7d3;
+    --semantic-brand-subtle: rgb(46 139 158 / 0.16);
+    --semantic-focus-ring: #4aa7b8;
+    --semantic-status-success: #4ade80;
+    --semantic-status-warning: #fbbf24;
+    --semantic-status-danger: #f87171;
+    --semantic-status-info: #60a5fa;
+    --shadow-elevation-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-elevation-2: 0 4px 12px rgb(0 0 0 / 0.45);
+  }
+
   :root,
   [data-density='comfortable'] {
     --density-control-height: 2.5rem;
@@ -304,6 +434,11 @@
 }
 [data-theme='auth-dark'] input[type='checkbox'] {
   border-color: var(--semantic-stroke-strong);
+  background-color: var(--semantic-surface-card);
+}
+
+/* text-white는 색 버튼 위 글자라 그대로 두고, 흰 배경 카드만 다크 카드색으로 바꾼다. */
+[data-theme='dark'] .bg-white {
   background-color: var(--semantic-surface-card);
 }
 
