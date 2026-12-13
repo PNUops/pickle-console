@@ -185,9 +185,6 @@ function auditRows(request: Request, path: string) {
   return { rows, url }
 }
 
-/** Requests the cursor listing received, for assertions on what the page sent. */
-export const auditCursorQueries: string[] = []
-
 export const auditHandlers: RequestHandler[] = [
   http.get('*/api/v1/admin/audit', ({ request }) => {
     const result = auditRows(request, '/api/v1/admin/audit')
@@ -200,7 +197,6 @@ export const auditHandlers: RequestHandler[] = [
   http.get('*/api/v1/admin/audit/cursor', ({ request }) => {
     const result = auditRows(request, '/api/v1/admin/audit/cursor')
     if (!result.rows) return result.response
-    auditCursorQueries.push(result.url.search)
     const size = Number(result.url.searchParams.get('size') ?? '20')
     const cursor = result.url.searchParams.get('cursor')
     // The mock's opaque cursor resumes after the row with that id.

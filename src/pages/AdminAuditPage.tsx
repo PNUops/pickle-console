@@ -88,6 +88,9 @@ export function AdminAuditPage() {
   // could not name the same rows a minute later.
   const filterKey = JSON.stringify(filters)
   const [trail, setTrail] = useState<{ filterKey: string; cursors: (string | undefined)[] }>({ filterKey, cursors: [undefined] })
+  // Drop the old trail as soon as the filters change, so returning to the earlier
+  // filters starts from the newest record instead of reviving the old position.
+  if (trail.filterKey !== filterKey) setTrail({ filterKey, cursors: [undefined] })
   const cursors = trail.filterKey === filterKey ? trail.cursors : [undefined]
   const cursor = cursors[cursors.length - 1]
 
@@ -273,12 +276,13 @@ export function AdminAuditPage() {
           </Card>
         </>
       )}
-      {logs.isSuccess && (cursors.length > 1 || logs.data.hasNext) && (
+      {/* Past the first page the controls stay even when a page fails, so the reader can go back. */}
+      {(cursors.length > 1 || (logs.isSuccess && logs.data.hasNext)) && (
         <nav aria-label="감사 로그 쪽 이동" className="flex flex-wrap items-center justify-end gap-2">
           <span className="text-sm text-neutral-500">{cursors.length}쪽</span>
           <Button size="sm" variant="secondary" disabled={moving || cursors.length === 1} onClick={goFirst}>최신 기록으로</Button>
           <Button size="sm" variant="secondary" disabled={moving || cursors.length === 1} onClick={goBack}>이전</Button>
-          <Button size="sm" variant="secondary" disabled={moving || !logs.data.hasNext || !logs.data.nextCursor} onClick={() => { if (logs.data.nextCursor) goNext(logs.data.nextCursor) }}>다음</Button>
+          <Button size="sm" variant="secondary" disabled={moving || !logs.data?.hasNext || !logs.data?.nextCursor} onClick={() => { if (logs.data?.nextCursor) goNext(logs.data.nextCursor) }}>다음</Button>
         </nav>
       )}
       {selected && <Modal open title="감사 기록 상세" onClose={() => setSelected(null)} className="max-w-3xl"><div className="space-y-4">
