@@ -76,6 +76,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/audit/cursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 관리자 감사 로그 커서 조회
+         * @description 페이지 번호 조회와 같은 범위와 필터를 쓰고, 기록 시각과 행 순서의 내림차순으로 읽어요. 응답의 nextCursor를 다음 요청의 cursor로 넘기면 마지막 행 바로 뒤부터 이어 읽어요. 페이지 사이에 같은 행이 다시 나오지 않아요. 전체 개수는 제공하지 않아요. cursor를 생략하거나 빈 값, 공백만 넘기면 가장 최근 행부터 읽어요. 그 밖에 해석할 수 없거나 범위 밖의 cursor는 첫 페이지로 대신하지 않고 422로 거절해요. 기록 시각은 트랜잭션 시작 시각이라 늦게 커밋된 행은 이미 읽은 페이지 위치에 들어갈 수 있고, 최신 기록부터 다시 읽으면 보여요.
+         */
+        get: operations["listAuditLogsByCursor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/bulk-changes": {
         parameters: {
             query?: never;
@@ -7109,6 +7129,13 @@ export interface components {
         };
         /** @enum {string} */
         CreditLimitReset: "DAILY" | "WEEKLY" | "MONTHLY";
+        CursorPageResponseAuditLogViewResponse: {
+            content: components["schemas"]["AuditLogViewResponse"][];
+            hasNext: boolean;
+            nextCursor?: string | null;
+            /** Format: int32 */
+            size: number;
+        };
         DecideGpuReviewRequest: {
             decision: components["schemas"]["GpuReviewDecision"];
             reason: string;
@@ -8153,7 +8180,7 @@ export interface components {
              * @description 바쁜 VM 수. 최근 1시간 평균 CPU가 80% 이상이에요. 1시간 기록이 30분보다 짧으면 현재 값으로 판단해요.
              */
             busy: number;
-            /** @description 켜져 있는 VM 중 사용률을 읽지 못한 VM이 있으면 false */
+            /** @description 실행 중으로 기록된 VM이 하이퍼바이저 응답에서도 모두 실행 중으로 확인됐으면 true예요. */
             complete: boolean;
             /**
              * Format: int32
@@ -8162,7 +8189,7 @@ export interface components {
             idle: number;
             /**
              * Format: int32
-             * @description 하이퍼바이저에서 사용률을 읽은 VM 수
+             * @description 실행 중으로 기록된 VM 가운데 하이퍼바이저 응답에서도 실행 중으로 확인한 VM 수예요. 개별 측정 항목은 비어 있을 수 있어요.
              */
             measured: number;
             /**
@@ -12518,6 +12545,7 @@ export interface operations {
     listAuditLogs: {
         parameters: {
             query?: {
+                actorId?: string;
                 actorEmail?: string;
                 action?: string;
                 targetType?: string;
@@ -12542,6 +12570,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseAuditLogViewResponse"];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAuditLogsByCursor: {
+        parameters: {
+            query?: {
+                actorId?: string;
+                actorEmail?: string;
+                action?: string;
+                targetType?: string;
+                targetId?: string;
+                from?: string;
+                to?: string;
+                orgId?: string;
+                targetOrgId?: string;
+                /** @description 이전 응답의 nextCursor 값이에요. 생략하거나 빈 값, 공백만 넘기면 가장 최근 행부터 읽어요. */
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CursorPageResponseAuditLogViewResponse"];
                 };
             };
             /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
