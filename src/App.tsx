@@ -64,6 +64,7 @@ import { DnsDomainsPage } from './pages/DnsDomainsPage'
 import { LlmKeysPage } from './pages/LlmKeysPage'
 import { WorkspaceDetailPage } from './pages/WorkspaceDetailPage'
 import { WorkspacesPage } from './pages/WorkspacesPage'
+import { CourseGuidancePage } from './pages/CourseGuidancePage'
 import { LoginPage } from './pages/LoginPage'
 import { MyActivityPage } from './pages/MyActivityPage'
 import { NewRequestPage } from './pages/NewRequestPage'
@@ -184,6 +185,7 @@ function App() {
         <Route path="docs/*" element={guidePage} />
         <Route path=":workspaceId/docs/*" element={guidePage} />
         <Route path="workspaces" element={<WorkspacesPage />} />
+        <Route path="course-guidance" element={<CourseGuidancePage />} />
         <Route path="workspaces/:workspaceId" element={<WorkspaceDetailPage />} />
         <Route path="resources" element={<ResourcesPage />} />
         <Route path="requests" element={<RequestsPage />} />

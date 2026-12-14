@@ -25,6 +25,7 @@ import {
   StatTile,
 } from '../components/ui'
 import { formatDateTime, formatDday, kstDateString } from '../lib/format'
+import { CourseGuidance } from '../components/course-guidance/CourseGuidance'
 
 
 /** 만료 임박으로 취급하는 잔여 일수 상한. */
@@ -127,6 +128,8 @@ export function ConsoleDashboardPage() {
           </LinkButton>
         </div>
       </div>
+
+      <CourseGuidance summary />
 
       {/* 지표 타일 */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

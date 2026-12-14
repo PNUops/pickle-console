@@ -41,6 +41,7 @@ export const consolePaths = {
   dnsDomainAccess: (domainId: string) => `/console/domains/${domainId}/access`,
   requestDetail: (requestId: string) => `/console/requests/${requestId}`,
   workspaces: '/console/workspaces',
+  courseGuidance: '/console/course-guidance',
   resourceAccess: (type: ResourceType, resourceId: string, orgId?: string) => adminPath(`/admin/resource-access/${type}/${resourceId}`, orgId),
   workspaceDetail: (workspaceId: string) => `/console/workspaces/${workspaceId}`,
   account: '/console/account',
