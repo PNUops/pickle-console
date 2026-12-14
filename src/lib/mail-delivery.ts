@@ -20,6 +20,7 @@ const MAIL_FAILURE_LABELS: Record<string, string> = {
   PROCESS_UNCONFIRMED: '이 서버가 이어서 처리하는 메모리 큐인지 확인되지 않음',
   LEGACY_FAILURE_UNCONFIRMED: '기존 실패 기록의 SMTP 미인계 여부를 확인할 수 없음',
   ACCOUNT_SELF_RETRY: '계정 메일은 원래 요청 화면에서 다시 요청', ACCOUNT_INACTIVE: '계정 비활성으로 생략',
+  ACCOUNT_LINK_INACTIVE: '링크 상태 또는 계정 정보 변경으로 발송 생략',
   MAIL_CONNECTION_FAILED: '메일 서버 연결 실패', MAIL_AUTHENTICATION_FAILED: '메일 서버 인증 실패',
   MAIL_PREPARATION_FAILED: '메일 구성 실패', SMTP_REJECTED: 'SMTP 발송 거절',
   MAIL_DELIVERY_DISABLED: '메일 발송이 비활성화됨', MAIL_DELIVERY_UNKNOWN: 'SMTP 인계 결과 확인 불가',
