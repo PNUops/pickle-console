@@ -67,6 +67,9 @@ describe('consolePathInScope — 범위 세그먼트 인식', () => {
 })
 
 describe('consolePaths — 상세 주소', () => {
+  test('the current course list is an account route outside workspace scope', () => {
+    expect(consolePaths.courseGuidance).toBe('/console/course-guidance')
+  })
   test('상세 주소는 범위 밖에 그대로 만들어진다', () => {
     expect(consolePaths.vmDetail(uuid(56))).toBe(`/console/vms/${uuid(56)}`)
     expect(consolePaths.requestDetail(uuid(201))).toBe(`/console/requests/${uuid(201)}`)

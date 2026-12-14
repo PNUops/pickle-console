@@ -1,0 +1,28 @@
+{
+  "courses": [
+    { "id": "00000000-0000-4000-8000-000000000012", "name": "인공지능 실습 수업", "kind": "COURSE", "myRole": "MEMBER" },
+    { "id": "00000000-0000-4000-8000-000000000013", "name": "클라우드 실습 수업", "kind": "COURSE", "myRole": "OWNER" }
+  ],
+  "reservations": {
+    "content": [
+      {
+        "id": "00000000-0000-4000-8000-000000000603", "workspaceId": "00000000-0000-4000-8000-000000000012",
+        "type": "LLM_API_KEY", "displayName": "수업용 모델 키", "requestStatus": "APPROVED", "recipientStatus": "CREATED",
+        "resource": { "id": "00000000-0000-4000-8000-000000000070", "name": "개인 수업 키", "vmStatus": null, "llmStatus": "PENDING", "paidProvisioningState": "NOT_CONNECTED" },
+        "resourceAccessible": true, "nextAction": "ISSUE_KEY"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000602", "workspaceId": "00000000-0000-4000-8000-000000000013",
+        "type": "VM", "displayName": "수업용 서버", "requestStatus": "APPROVED", "recipientStatus": "CREATED",
+        "resource": { "id": "00000000-0000-4000-8000-000000000055", "name": "개인 실습 서버", "vmStatus": "CREATING", "llmStatus": null, "paidProvisioningState": null },
+        "resourceAccessible": true, "nextAction": "OPEN_RESOURCE"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000601", "workspaceId": "00000000-0000-4000-8000-000000000012",
+        "type": "VM", "displayName": "추가 실습 서버", "requestStatus": "SUBMITTED", "recipientStatus": "QUEUED",
+        "resource": null, "resourceAccessible": false, "nextAction": null
+      }
+    ],
+    "page": 0, "size": 20, "totalElements": 3, "totalPages": 1
+  }
+}
