@@ -131,7 +131,9 @@ describe('domain detail', () => {
     const user = userEvent.setup()
     renderDetail()
 
-    await user.click(await screen.findByRole('button', { name: '도메인 해제' }))
+    expect(await screen.findByText(/예약 기간 동안은 되살릴 수 있어요/)).toBeInTheDocument()
+    expect(screen.queryByText(/이름은 워크스페이스의 도메인 개수에 계속 포함돼요/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '도메인 해제' }))
     const dialog = screen.getByRole('dialog')
     // The same confirmation every destructive act uses: the name has to be
     // typed out.
