@@ -245,6 +245,17 @@ npm run dev:mock         # api 없이 목 데이터로 실행
 scripts/verify.sh        # lint → typecheck → test → build → 취약점 감사
 ```
 
+후보 검사에는 Python 3.11 이상도 필요해요. 공식 레포지토리의 `develop` push가 검증을
+통과하면 `VITE_DEPLOY_TARGET=development`로 별도 빌드하고 운영 endpoint가 없는지
+검사해요. 개발 후보는 `dist`의 일반 파일만 담은 `artifact.tar.gz`와 `provenance.json`이에요.
+전체 commit SHA와 run/attempt, 내부 파일 SHA-256과 크기, 커밋된 API 타입 파일의 SHA를
+기록하며 API와의 호환성을 자동 판정하지 않아요.
+
+Actions 후보는 SHA와 run/attempt별로 구분해 하루 동안 보존해요. PR과 `main`에서는
+만들지 않으며 후보 생성이 배포를 실행하지는 않아요. 인수 시 해당 run의 최종 성공과
+upload 후 artifact ID를 확인하고, archive digest와 내부 tar의 digest를 구분해요.
+후보 manifest에는 배포 승인 권한이 없어요.
+
 `dev:mock`은 데이터베이스나 API 없이 테스트의 목 핸들러로 화면을 실행해요.
 로그인과 신청, 승인, 접속 이름 중복 같은 실패를 확인할 수 있어요.
 새로고침하면 처음 상태로 돌아가고, 목 코드는 운영 번들에 들어가지 않아요.
