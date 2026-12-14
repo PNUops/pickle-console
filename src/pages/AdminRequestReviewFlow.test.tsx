@@ -512,11 +512,30 @@ test('a late domain intervention response cannot close or relabel a different in
   expect(screen.queryByText('원래 대상의 해제 접수 결과')).not.toBeInTheDocument()
 })
 
+test.each([true, false])('domain approval shows current name availability without a quota (available: %s)', async (available) => {
+  const request = { ...submittedAdminRequest(401), type: 'DOMAIN' as const, vm: undefined, domain: { label: 'site', rootDomain: 'example.test' } }
+  adminRequestStore.push(request)
+  const context = approvalContextFixture(uuid(201))
+  context.type = 'DOMAIN'
+  context.vm = null
+  context.domain = { fqdn: 'site.example.test', available }
+  server.use(refreshSuccessHandler('access-sys-admin', sysAdminUser), http.get('*/api/v1/admin/requests/:requestId/context', () => HttpResponse.json(context)))
+
+  renderApp(`/admin/requests/${request.id}?org=${uuid(1)}`)
+
+  await screen.findByRole('heading', { name: '도메인 현황' })
+  expect(screen.getByText(available ? '비어 있음' : '이미 사용 중')).toBeInTheDocument()
+  expect(screen.queryByText('워크스페이스 보유')).not.toBeInTheDocument()
+  const warning = screen.queryByText('현재 이 이름을 사용할 수 없어요. 신청자에게 다른 이름을 받아 주세요.')
+  if (available) expect(warning).not.toBeInTheDocument()
+  else expect(warning).toBeInTheDocument()
+})
+
 test('a legacy approved domain with no immutable resource link reports unknown association rather than creation failure', async () => {
   const request = { ...submittedAdminRequest(401), type: 'DOMAIN' as const, status: 'APPROVED' as const, vm: undefined, domain: { label: 'old-issued', rootDomain: 'example.test', grantedFqdn: 'old-issued.example.test' } }
   adminRequestStore.push(request)
   const context = approvalContextFixture(uuid(201))
-  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: 'old-issued.example.test', available: false, held: 1, cap: 3 }
+  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: 'old-issued.example.test', available: false }
   server.use(refreshSuccessHandler('access-org-viewer', orgViewerUser), http.get('*/api/v1/admin/requests/:requestId/context', () => HttpResponse.json(context)))
   renderApp(`/admin/requests/${request.id}?org=${uuid(1)}`)
   await screen.findByText(/이 신청의 확정 자원 ID 연결 기록이 없어요/)
@@ -530,7 +549,7 @@ test('an immutable domain result opens its original ID and returns to the same f
   const request = { ...submittedAdminRequest(401), type: 'DOMAIN' as const, status: 'APPROVED' as const, vm: undefined, domain: { label: 'myblog', rootDomain: 'pusan.dev', grantedFqdn: domain.fqdn } }
   adminRequestStore.push(request)
   const context = approvalContextFixture(uuid(201))
-  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: domain.fqdn, available: false, held: 1, cap: 3 }
+  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: domain.fqdn, available: false }
   context.generatedResources = [{ id: domain.id, type: 'DOMAIN', name: domain.fqdn, state: domain.status, orgId: domain.orgId!, workspaceId: domain.workspaceId!, recipientId: null, createdAt: domain.createdAt!, recordUpdatedAt: domain.updatedAt!, canReadDetail: true, renewDueAt: domain.renewDueAt, releasedAt: null, reservedUntil: null }]
   server.use(refreshSuccessHandler('access-org-viewer', orgViewerUser), http.get('*/api/v1/admin/requests/:requestId/context', () => HttpResponse.json(context)))
   const list = `/admin/requests?org=${uuid(1)}&status=all&type=DOMAIN`
@@ -552,7 +571,7 @@ test('a removed original domain displays its actual lifecycle records without op
   const request = { ...submittedAdminRequest(401), type: 'DOMAIN' as const, status: 'APPROVED' as const, vm: undefined, domain: { label: 'myblog', rootDomain: 'pusan.dev', grantedFqdn: domain.fqdn } }
   adminRequestStore.push(request)
   const context = approvalContextFixture(uuid(201))
-  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: domain.fqdn, available: false, held: 1, cap: 3 }
+  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: domain.fqdn, available: false }
   context.generatedResources = [{ id: uuid(8888), type: 'DOMAIN', name: domain.fqdn, state: 'REMOVED', orgId: domain.orgId!, workspaceId: domain.workspaceId!, recipientId: null, createdAt: domain.createdAt!, recordUpdatedAt: request.updatedAt, canReadDetail: false, renewDueAt: '2026-09-01T00:00:00+09:00', releasedAt: '2026-09-02T00:00:00+09:00', reservedUntil: null }]
   server.use(refreshSuccessHandler('access-org-viewer', orgViewerUser), http.get('*/api/v1/admin/requests/:requestId/context', () => HttpResponse.json(context)))
   renderApp(`/admin/requests/${request.id}?org=${uuid(1)}`)

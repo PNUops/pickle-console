@@ -226,8 +226,7 @@ function DomainOverview({ domain, canEdit }: { domain: DnsDomain; canEdit: boole
         <Card className="space-y-3 border-danger-200 p-6">
           <h2 className="text-base font-semibold text-neutral-900">도메인 해제</h2>
           <p className="text-sm text-neutral-600">
-            레코드를 지우고 이름을 해제해요. 예약 기간 동안은 되살릴 수 있고, 그 기간에도 이
-            이름은 워크스페이스의 도메인 개수에 계속 포함돼요.
+            레코드를 지우고 이름을 해제해요. 예약 기간 동안은 되살릴 수 있어요.
           </p>
           <div>
             <Button variant="danger" onClick={() => setReleasing(true)}>
@@ -239,8 +238,8 @@ function DomainOverview({ domain, canEdit }: { domain: DnsDomain; canEdit: boole
 
       {/* Reviving does not go through the request wizard the way a new name
           does. The reservation runs out in 30 days and an approval queue can
-          outlive it, and the workspace is holding this name and its slot in
-          the cap already. Drawn for every reader of a released name rather
+          outlive it. The workspace already holds the name in reserve.
+          Drawn for every reader of a released name rather
           than for a rung: what the server asks is membership of the workspace,
           and no field here reports that. The member who holds no grant, because
           the issuer has left, reaches the row through the workspace's own

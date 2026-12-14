@@ -7212,11 +7212,7 @@ export interface components {
         DnsRecordType: "A" | "AAAA" | "CNAME" | "TXT";
         DomainContext: {
             available: boolean;
-            /** Format: int32 */
-            cap: number;
             fqdn: string;
-            /** Format: int64 */
-            held: number;
         };
         DomainDetailView: {
             /** Format: date-time */

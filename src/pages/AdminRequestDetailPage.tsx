@@ -635,13 +635,7 @@ function ApprovalContextPanel({ request, canDecide }: { request: RequestDetail; 
   )
 }
 
-/**
- * 이름이 지금도 비어 있는지, 이 워크스페이스에 자리가 남았는지.
- *
- * 신청과 승인 사이에는 아무것도 이름을 잡아 두지 않는다. 검토자가 승인을 누르는
- * 순간에야 자물쇠 아래에서 판정되므로, 여기 값은 그 판정을 미리 보여 주는 것이지
- * 보장이 아니다.
- */
+// Show current name availability. Issuance checks it again at approval.
 function DomainApprovalContext({ context }: { context: NonNullable<ApprovalContext['domain']> }) {
   return (
     <Card>
@@ -652,9 +646,6 @@ function DomainApprovalContext({ context }: { context: NonNullable<ApprovalConte
         <dl className="grid grid-cols-2 gap-3">
           <Field label="신청한 이름">{context.fqdn}</Field>
           <Field label="지금 비어 있는가">{context.available ? '비어 있음' : '이미 사용 중'}</Field>
-          <Field label="워크스페이스 보유">
-            {context.held} / {context.cap}개
-          </Field>
         </dl>
         {!context.available && (
           <Alert variant="warning">
