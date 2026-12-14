@@ -3709,6 +3709,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/course-guidance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 수업 공간과 예약 결과
+         * @description 현재 참여 중인 수업 공간 전체와 본인 대상자 결과를 조회해요. 대상자 결과는 최신 등록 순이며 page는 0부터, size는 1~100이에요. 조회는 가입이나 자원 생성, 알림 확인 상태를 변경하지 않아요.
+         */
+        get: operations["getMyCourseGuidance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/identities/{provider}": {
         parameters: {
             query?: never;
@@ -6824,6 +6844,49 @@ export interface components {
             docType: components["schemas"]["TermsDocType"];
             /** Format: int32 */
             version: number;
+        };
+        /** @enum {string} */
+        CourseGuidanceAction: "ISSUE_KEY" | "OPEN_RESOURCE";
+        CourseGuidanceCourse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["WorkspaceKind"];
+            myRole: components["schemas"]["WorkspaceMemberRole"];
+            name: string;
+        };
+        /** @enum {string} */
+        CourseGuidancePaidProvisioningState: "CONNECTED" | "NOT_CONNECTED";
+        CourseGuidanceReservation: {
+            displayName: string;
+            /** Format: uuid */
+            id: string;
+            /** @description 현재 개인 권한으로 이어갈 수 있는 행동이에요. null이면 제공할 자원 동작이 없어요. */
+            nextAction?: components["schemas"]["CourseGuidanceAction"] | null;
+            /** @description 대상자의 처리 상태예요. CREATED는 자원 행 등록이며 사용 준비 완료와 달라요. 승인 전 QUEUED는 승인 대기예요. */
+            recipientStatus: components["schemas"]["RequestRecipientStatus"];
+            requestStatus: components["schemas"]["RequestStatus"];
+            /** @description 신청과 공간의 연결이 일치하고 현재 개인 접근 권한으로 상세를 읽을 수 있을 때만 제공해요. */
+            resource?: components["schemas"]["CourseGuidanceResource"] | null;
+            resourceAccessible: boolean;
+            type: components["schemas"]["ResourceType"];
+            /** Format: uuid */
+            workspaceId: string;
+        };
+        CourseGuidanceResource: {
+            /** Format: uuid */
+            id: string;
+            /** @description 현재 키 상태예요. ACTIVE는 키 발급 상태이며 모든 모델의 실제 사용 성공을 보장하지 않아요. */
+            llmStatus?: components["schemas"]["LlmApiKeyStatus"] | null;
+            name: string;
+            /** @description 개인 키 상세의 유료 연결 여부와 같은 상태예요. 금액과 사업계정 정보는 제공하지 않아요. */
+            paidProvisioningState?: components["schemas"]["CourseGuidancePaidProvisioningState"] | null;
+            vmStatus?: components["schemas"]["VmStatus"] | null;
+        };
+        /** @description 현재 참여 중인 수업 공간 전체와 본인에게 지정된 신청 대상자 처리 결과예요. 새로 가입한 공간이나 읽음 여부를 뜻하지 않아요. */
+        CourseGuidanceResponse: {
+            courses: components["schemas"]["CourseGuidanceCourse"][];
+            /** @description 본인 대상자 결과의 페이지예요. 신청과 대상자 상태, 실제 자원 상태를 구분해요. */
+            reservations: components["schemas"]["PageResponseCourseGuidanceReservation"];
         };
         CourseReportDay: {
             costUsd?: number | null;
@@ -10471,6 +10534,17 @@ export interface components {
         };
         PageResponseAuditLogViewResponse: {
             content: components["schemas"]["AuditLogViewResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PageResponseCourseGuidanceReservation: {
+            content: components["schemas"]["CourseGuidanceReservation"][];
             /** Format: int32 */
             page: number;
             /** Format: int32 */
@@ -20482,6 +20556,38 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ConsentView"][];
+                };
+            };
+            /** @description 오류: 상태 코드와 무관하게 Problem 형태 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMyCourseGuidance: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CourseGuidanceResponse"];
                 };
             };
             /** @description 오류: 상태 코드와 무관하게 Problem 형태 */

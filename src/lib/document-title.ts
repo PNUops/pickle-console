@@ -30,6 +30,7 @@ const ADMIN_TITLES: Record<string, string> = {
 }
 
 const CONSOLE_TITLES: Record<string, string> = {
+  'course-guidance': '수업 공간과 받은 리소스',
   resources: '리소스',
   requests: '신청',
   vms: '가상머신',
