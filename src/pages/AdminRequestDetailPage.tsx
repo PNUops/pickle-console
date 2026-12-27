@@ -423,7 +423,7 @@ function DecisionSection({
                 mode === tab.key
                   ? tab.key === 'approve'
                     ? 'bg-primary-600 text-white'
-                    : 'bg-danger-600 text-white'
+                    : 'bg-danger-fill text-white'
                   : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900',
               )}
             >
