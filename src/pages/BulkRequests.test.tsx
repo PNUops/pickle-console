@@ -456,7 +456,7 @@ function bulkRequest(base: RequestDetail, overrides: Partial<RequestDetail>): Re
       decision: 'APPROVE',
       comment: null,
       grantedStartDate: '2026-09-01',
-      grantedEndDate: '2026-12-20',
+      grantedEndDate: '2099-12-20',
       decidedAt: '2026-09-01T10:00:00+09:00',
     },
     ...overrides,
