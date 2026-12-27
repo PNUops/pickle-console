@@ -143,7 +143,7 @@ test('a global account change observes an impacted request outside the selected 
   let changed = false
   server.use(refreshSuccessHandler('access-sys-admin', sysAdminUser),
     http.post('*/api/v1/admin/users/:userId/profile-impact', () => HttpResponse.json({ action: 'PROFILE', userId: uuid(42), observedAt: '2026-10-04T01:00:00Z', candidateStatus: 'ACTIVE', claimsPossible: true, studentNoWillChange: true,
-      invitations: [{ id: uuid(501), workspaceId: uuid(11), workspaceName: '연구팀', workspaceKind: 'LAB', role: 'MEMBER', status: 'PENDING', matchedBy: 'EMAIL', acceptedAt: null, alreadyMember: true, recipients: [{ requestId: uuid(201), orgId: uuid(2), type: 'VM', requestStatus: 'APPROVED', status: 'PENDING_JOIN', projectedStatus: 'QUEUED', grantedEndDate: '2026-12-31' }] }] })),
+      invitations: [{ id: uuid(501), workspaceId: uuid(11), workspaceName: '연구팀', workspaceKind: 'LAB', role: 'MEMBER', status: 'PENDING', matchedBy: 'EMAIL', acceptedAt: null, alreadyMember: true, recipients: [{ requestId: uuid(201), orgId: uuid(2), type: 'VM', requestStatus: 'APPROVED', status: 'PENDING_JOIN', projectedStatus: 'QUEUED', grantedEndDate: '2099-12-31' }] }] })),
     http.patch('*/api/v1/admin/users/:userId/profile', () => { changed = true }),
     http.get('*/api/v1/admin/users/:userId/support', ({ request }) => {
       if (new URL(request.url).searchParams.get('orgId')) return HttpResponse.json({ ...all, requests: [], resources: [] })
@@ -276,7 +276,7 @@ test('shows separate lifetime for domain requests without changing VM periods', 
   data.requests = [
     { ...base, id: uuid(201), type: 'DOMAIN', grantedEndDate: null },
     { ...base, id: uuid(202), type: 'VM', grantedEndDate: null },
-    { ...base, id: uuid(203), type: 'VM', grantedEndDate: '2026-12-31' },
+    { ...base, id: uuid(203), type: 'VM', grantedEndDate: '2099-12-31' },
   ]
   server.use(refreshSuccessHandler('access-sys-viewer', sysViewerUser), http.get('*/api/v1/admin/users/:userId/support', () => HttpResponse.json(data)))
   renderApp(`/admin/users/${uuid(42)}?org=${uuid(1)}`)
@@ -284,7 +284,7 @@ test('shows separate lifetime for domain requests without changing VM periods', 
   const rows = within(table).getAllByRole('row')
   expect(within(rows[1]).getByText('별도 기한')).toBeInTheDocument()
   expect(within(rows[2]).getByText('무기한')).toBeInTheDocument()
-  expect(within(rows[3]).getByText('2026-12-31')).toBeInTheDocument()
+  expect(within(rows[3]).getByText('2099-12-31')).toBeInTheDocument()
 })
 
 test('partial recipient failure names the actual request and does not make an applicant-only relation a recipient', async () => {

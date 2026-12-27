@@ -68,7 +68,7 @@ function initialAdminRequests(): RequestDetail[] {
     {
       ...submittedAdminRequest(201),
       purpose: '캡스톤 프로젝트 백엔드 서버 운영',
-      reqEndDate: '2026-12-20',
+      reqEndDate: '2099-12-20',
       displayName: '캡스톤 백엔드 서버',
       vm: {
         ...submittedAdminRequest(0).vm!,

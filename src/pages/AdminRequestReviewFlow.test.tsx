@@ -155,7 +155,7 @@ test('a midnight change must be reviewed before the approval sends a new start d
 test('the request search and submitted period filters survive an exact detail and list roundtrip', async () => {
   const user = userEvent.setup()
   server.use(refreshSuccessHandler('access-sys-viewer', sysViewerUser))
-  const source = `/admin/requests?org=${uuid(1)}&status=all&relatedUserId=${uuid(42)}&q=${encodeURIComponent('캡스톤')}&requestedEndFrom=2026-12-01&requestedEndTo=2026-12-31&reqIndefinite=false`
+  const source = `/admin/requests?org=${uuid(1)}&status=all&relatedUserId=${uuid(42)}&q=${encodeURIComponent('캡스톤')}&requestedEndFrom=2099-12-01&requestedEndTo=2099-12-31&reqIndefinite=false`
   renderApp(source)
   const table = await screen.findByRole('table', { name: '관리자 신청 목록' })
   await user.click(within(table).getAllByRole('link')[0])
@@ -164,11 +164,11 @@ test('the request search and submitted period filters survive an exact detail an
   await screen.findByRole('table', { name: '관리자 신청 목록' })
   expect(currentPath()).toBe(source)
   expect(screen.getByLabelText('신청 검색')).toHaveValue('캡스톤')
-  expect(screen.getByLabelText('희망 종료일 이후')).toHaveValue('2026-12-01')
+  expect(screen.getByLabelText('희망 종료일 이후')).toHaveValue('2099-12-01')
 })
 
 test('request list wire rejects an indefinite filter combined with either end-date bound', async () => {
-  for (const bound of [{ requestedEndFrom: '2026-12-01' }, { requestedEndTo: '2026-12-31' }]) {
+  for (const bound of [{ requestedEndFrom: '2099-12-01' }, { requestedEndTo: '2099-12-31' }]) {
     await expect(fetchAdminRequests({ orgId: uuid(1), reqIndefinite: true, ...bound }))
       .rejects.toMatchObject({ problem: { code: 'VALIDATION_FAILED', status: 422 } })
   }
@@ -180,7 +180,7 @@ test('switching to indefinite requests clears both date bounds before querying',
   adminRequestStore.push(submittedAdminRequest(9700))
   server.use(refreshSuccessHandler('access-sys-viewer', sysViewerUser),
     http.get('*/api/v1/admin/requests', ({ request }) => { queries.push(new URL(request.url).searchParams) }))
-  renderApp(`/admin/requests?org=${uuid(1)}&requestedEndFrom=2026-12-01&requestedEndTo=2026-12-31&reqIndefinite=false`)
+  renderApp(`/admin/requests?org=${uuid(1)}&requestedEndFrom=2099-12-01&requestedEndTo=2099-12-31&reqIndefinite=false`)
   await screen.findByRole('table', { name: '관리자 신청 목록' })
   await user.selectOptions(screen.getByLabelText('희망 기간 종류'), 'true')
   await waitFor(() => expect(queries.at(-1)?.get('reqIndefinite')).toBe('true'))
@@ -193,8 +193,8 @@ test('switching to indefinite requests clears both date bounds before querying',
 })
 
 test.each([
-  ['희망 종료일 이후', 'requestedEndFrom', '2026-12-01'],
-  ['희망 종료일 이전', 'requestedEndTo', '2026-12-31'],
+  ['희망 종료일 이후', 'requestedEndFrom', '2099-12-01'],
+  ['희망 종료일 이전', 'requestedEndTo', '2099-12-31'],
 ] as const)('entering %s from indefinite requests switches to a finite query', async (label, parameter, value) => {
   const queries: URLSearchParams[] = []
   adminRequestStore.push(submittedAdminRequest(9700))
@@ -215,7 +215,7 @@ test('a mixed direct request URL gives indefinite precedence in the wire and exa
   adminRequestStore.push(submittedAdminRequest(9700))
   server.use(refreshSuccessHandler('access-sys-viewer', sysViewerUser),
     http.get('*/api/v1/admin/requests', ({ request }) => { queries.push(new URL(request.url).searchParams) }))
-  renderApp(`/admin/requests?org=${uuid(1)}&requestedEndFrom=2026-12-01&requestedEndTo=2026-12-31&reqIndefinite=true`)
+  renderApp(`/admin/requests?org=${uuid(1)}&requestedEndFrom=2099-12-01&requestedEndTo=2099-12-31&reqIndefinite=true`)
   await waitFor(() => expect(queries.length).toBeGreaterThan(0))
   expect(queries.every((query) => !query.has('requestedEndFrom') && !query.has('requestedEndTo'))).toBe(true)
   const table = await screen.findByRole('table', { name: '관리자 신청 목록' })
@@ -368,12 +368,12 @@ test('empty search results and reversed requested end dates keep the list filter
   renderApp(`/admin/requests?org=${uuid(1)}&q=missing-request`)
   await screen.findByText('표시할 신청이 없어요.')
   expect(screen.getByLabelText('신청 검색')).toHaveValue('missing-request')
-  fireEvent.change(screen.getByLabelText('희망 종료일 이후'), { target: { value: '2026-12-31' } })
-  fireEvent.change(screen.getByLabelText('희망 종료일 이전'), { target: { value: '2026-12-01' } })
+  fireEvent.change(screen.getByLabelText('희망 종료일 이후'), { target: { value: '2099-12-31' } })
+  fireEvent.change(screen.getByLabelText('희망 종료일 이전'), { target: { value: '2099-12-01' } })
   await screen.findByText('희망 종료일 범위의 앞뒤 날짜를 확인해 주세요.')
   expect(screen.queryByText('신청 목록 불러오는 중')).not.toBeInTheDocument()
   await user.clear(screen.getByLabelText('신청 검색'))
-  expect(screen.getByLabelText('희망 종료일 이후')).toHaveValue('2026-12-31')
+  expect(screen.getByLabelText('희망 종료일 이후')).toHaveValue('2099-12-31')
 })
 
 test('the operating task URL actually applies the VM filter and returns to its request', async () => {
