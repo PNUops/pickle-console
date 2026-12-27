@@ -66,7 +66,7 @@ function ReaderNotificationBell({ to, reader }: { to: string; reader: Notificati
         {count != null && count > 0 && (
           <span
             aria-hidden="true"
-            className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-bold text-white"
+            className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-fill px-1 text-[10px] font-bold text-white"
           >
             {count > 9 ? '9+' : count}
           </span>
