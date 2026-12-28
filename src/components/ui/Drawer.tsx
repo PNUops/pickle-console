@@ -47,7 +47,7 @@ export function Drawer({ open, onClose, title, className, bodyClassName, childre
     <div className="fixed inset-0 z-50">
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-surface-inverse/50 transition-opacity duration-[var(--duration-normal)] starting:opacity-0 motion-reduce:transition-none"
+        className="absolute inset-0 bg-black/50 transition-opacity duration-[var(--duration-normal)] starting:opacity-0 motion-reduce:transition-none"
         onClick={onClose}
       />
       <div

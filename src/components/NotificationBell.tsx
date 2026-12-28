@@ -4,7 +4,7 @@ import { Alert, PopoverPanel, Spinner, usePopover } from './ui'
 import { cn } from '../lib/cn'
 import { formatDateTime } from '../lib/format'
 import { useNotificationNavigation } from '../lib/use-notification-navigation'
-import { useNotificationActions, useNotificationList, useNotificationReader, useNotificationUnread, usageNotificationPath, USAGE_ALERT_EVENT, type NotificationReader } from '../lib/notification-reader'
+import { reauthorizedNotificationPath, requiresFreshNotificationRead, useNotificationActions, useNotificationList, useNotificationReader, useNotificationUnread, type NotificationReader } from '../lib/notification-reader'
 
 type NotificationView = components['schemas']['NotificationView']
 
@@ -28,11 +28,11 @@ function ReaderNotificationBell({ to, reader }: { to: string; reader: Notificati
   const { markRead, markAll, error, isCurrentReader, reportError } = useNotificationActions(reader)
 
   async function onItemClick(notification: NotificationView) {
-    if (notification.event === USAGE_ALERT_EVENT) {
+    if (requiresFreshNotificationRead(notification.event)) {
       try {
         const fresh = await markRead.mutateAsync({ id: notification.id, reader })
         if (!isCurrentReader(reader)) return
-        const destination = usageNotificationPath(fresh)
+        const destination = reauthorizedNotificationPath(notification, fresh)
         if (!destination) {
           reportError('알림 연결 정보를 확인하지 못했어요. 다시 조회해 주세요.', reader)
           return
@@ -66,7 +66,7 @@ function ReaderNotificationBell({ to, reader }: { to: string; reader: Notificati
         {count != null && count > 0 && (
           <span
             aria-hidden="true"
-            className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-bold text-white"
+            className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-fill px-1 text-[10px] font-bold text-white"
           >
             {count > 9 ? '9+' : count}
           </span>

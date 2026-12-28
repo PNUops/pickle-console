@@ -184,7 +184,7 @@ function Live({ data, history, orgId }: { data: AdminLiveUsage; history: LiveHis
               {!gateway ? 'LLM 보고 없음' : gatewayHealth === 'good' ? 'LLM 처리 여유' : 'LLM 처리 몰림'}
             </HealthPill>
             <HealthPill health={vmHealth}>
-              {vms.busy > 0 ? `바쁜 서버 ${vms.busy}대` : vmHealth === 'warn' ? '일부 서버 측정 안 됨' : '서버 정상'}
+              {vms.busy > 0 ? `바쁜 서버 ${vms.busy}대` : vmHealth === 'warn' ? '일부 서버 실행 확인 안 됨' : '서버 정상'}
             </HealthPill>
           </div>
         </div>
@@ -296,7 +296,7 @@ function Live({ data, history, orgId }: { data: AdminLiveUsage; history: LiveHis
           </div>
           <div className="mt-5 border-t border-neutral-100 pt-4">
             <div className="flex justify-between text-xs text-foreground-secondary">
-              <span>사용률 측정</span>
+              <span>실행 확인</span>
               <span className="tabular-nums">{formatCount(vms.measured)} / {formatCount(vms.running)}대</span>
             </div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-neutral-100">
@@ -305,7 +305,7 @@ function Live({ data, history, orgId }: { data: AdminLiveUsage; history: LiveHis
             </div>
             {!vms.complete && vms.running > 0 && (
               <p className="type-caption mt-1.5 text-warning-700">
-                {formatCount(vms.running - vms.measured)}대의 사용률을 읽지 못했어요.
+                {formatCount(vms.running - vms.measured)}대는 하이퍼바이저에서 실행 중인지 확인하지 못했어요.
               </p>
             )}
           </div>

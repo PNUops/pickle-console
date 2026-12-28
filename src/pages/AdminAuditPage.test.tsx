@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, test } from 'vitest'
 import {
   orgAdminUser,
@@ -12,6 +13,80 @@ import { currentPath, renderApp } from '../test/render'
 import { uuid } from '../test/msw/ids'
 
 describe('감사 로그', () => {
+  test('커서로 다음 쪽과 이전 쪽을 오가고 필터를 바꾸면 최신 기록부터 다시 읽는다', async () => {
+    const user = userEvent.setup()
+    const seen: (string | null)[] = []
+    const row = (id: number, email: string) => ({
+      id: uuid(id), actorId: uuid(5), actorEmail: email, actorName: `행위자 ${id}`, actorRole: 'SYS_ADMIN',
+      action: 'setting.update', targetType: 'setting', targetId: String(id), detail: null, ip: null,
+      createdAt: '2026-07-13T10:00:00+09:00',
+    })
+    server.use(
+      refreshSuccessHandler('access-sys-admin', sysAdminUser),
+      http.get('*/api/v1/admin/audit/cursor', ({ request }) => {
+        const url = new URL(request.url)
+        const cursor = url.searchParams.get('cursor')
+        seen.push(cursor)
+        return cursor === 'next-1'
+          ? HttpResponse.json({ content: [row(902, 'second@pusan.ac.kr')], size: 20, hasNext: false, nextCursor: null })
+          : HttpResponse.json({ content: [row(901, 'first@pusan.ac.kr')], size: 20, hasNext: true, nextCursor: 'next-1' })
+      }),
+    )
+    renderApp('/admin/audit')
+
+    expect(await screen.findByText('first@pusan.ac.kr')).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: '감사 로그 쪽 이동' })
+    expect(within(nav).getByText('1쪽')).toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: '이전' })).toBeDisabled()
+    await user.click(within(nav).getByRole('button', { name: '다음' }))
+    expect(await screen.findByText('second@pusan.ac.kr')).toBeInTheDocument()
+    expect(within(nav).getByText('2쪽')).toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: '다음' })).toBeDisabled()
+    await user.click(within(nav).getByRole('button', { name: '이전' }))
+    expect(await screen.findByText('first@pusan.ac.kr')).toBeInTheDocument()
+    await user.click(within(nav).getByRole('button', { name: '다음' }))
+    await screen.findByText('second@pusan.ac.kr')
+    await user.selectOptions(screen.getByLabelText('동작 필터'), 'setting.update')
+    expect(await screen.findByText('first@pusan.ac.kr')).toBeInTheDocument()
+    expect(seen.at(-1)).toBeNull()
+    expect(seen).toContain('next-1')
+    // returning to the earlier filters starts from the newest record too, not from page 2
+    await user.selectOptions(screen.getByLabelText('동작 필터'), '')
+    await waitFor(() => expect(within(nav).queryByText('2쪽')).not.toBeInTheDocument())
+    expect(await screen.findByText('first@pusan.ac.kr')).toBeInTheDocument()
+    expect(screen.queryByText('second@pusan.ac.kr')).not.toBeInTheDocument()
+    expect(seen.at(-1)).toBeNull()
+  })
+
+  test('다음 쪽을 읽지 못해도 쪽 이동이 남아 이전 쪽으로 돌아간다', async () => {
+    const user = userEvent.setup()
+    server.use(
+      refreshSuccessHandler('access-sys-admin', sysAdminUser),
+      http.get('*/api/v1/admin/audit/cursor', ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get('cursor')
+        if (cursor === 'next-1') return HttpResponse.json({ status: 503, title: '잠시 뒤 다시 시도해 주세요' }, { status: 503 })
+        return HttpResponse.json({
+          content: [{
+            id: uuid(911), actorId: uuid(5), actorEmail: 'first@pusan.ac.kr', actorName: '행위자', actorRole: 'SYS_ADMIN',
+            action: 'setting.update', targetType: 'setting', targetId: '911', detail: null, ip: null,
+            createdAt: '2026-07-13T10:00:00+09:00',
+          }],
+          size: 20, hasNext: true, nextCursor: 'next-1',
+        })
+      }),
+    )
+    renderApp('/admin/audit')
+
+    expect(await screen.findByText('first@pusan.ac.kr')).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: '감사 로그 쪽 이동' })
+    await user.click(within(nav).getByRole('button', { name: '다음' }))
+    await waitFor(() => expect(screen.queryByText('first@pusan.ac.kr')).not.toBeInTheDocument())
+    const after = screen.getByRole('navigation', { name: '감사 로그 쪽 이동' })
+    expect(within(after).getByText('2쪽')).toBeInTheDocument()
+    await user.click(within(after).getByRole('button', { name: '이전' }))
+    expect(await screen.findByText('first@pusan.ac.kr')).toBeInTheDocument()
+  })
+
   test('SYS_ADMIN은 전체 기록과 행위자 역할 배지를 본다', async () => {
     server.use(refreshSuccessHandler('access-sys-admin', sysAdminUser))
     renderApp('/admin/audit')

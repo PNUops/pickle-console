@@ -6,7 +6,7 @@ import { cn } from '../lib/cn'
 import { formatRelative } from '../lib/format'
 import { useNotificationNavigation } from '../lib/use-notification-navigation'
 import { UsageMailPreference } from '../components/notifications/UsageMailPreference'
-import { useNotificationActions, useNotificationList, useNotificationReader, usageNotificationPath, USAGE_ALERT_EVENT, type NotificationReader } from '../lib/notification-reader'
+import { reauthorizedNotificationPath, requiresFreshNotificationRead, useNotificationActions, useNotificationList, useNotificationReader, USAGE_ALERT_EVENT, type NotificationReader } from '../lib/notification-reader'
 
 const PAGE_SIZE = 20
 
@@ -32,11 +32,11 @@ function NotificationInbox({ reader }: { reader: NotificationReader }) {
   const { markRead, markAll, error, isCurrentReader, reportError } = useNotificationActions(reader)
 
   async function onItemClick(notification: NotificationView) {
-    if (notification.event === USAGE_ALERT_EVENT) {
+    if (requiresFreshNotificationRead(notification.event)) {
       try {
         const fresh = await markRead.mutateAsync({ id: notification.id, reader })
         if (!isCurrentReader(reader)) return
-        const destination = usageNotificationPath(fresh)
+        const destination = reauthorizedNotificationPath(notification, fresh)
         if (!destination) {
           reportError('알림 연결 정보를 확인하지 못했어요. 다시 조회해 주세요.', reader)
           return

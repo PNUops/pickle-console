@@ -3,6 +3,7 @@
 # Run before every commit batch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 -B scripts/test-development-candidate.py
 npm run --silent lint
 npm run --silent typecheck
 npm run --silent test >/dev/null

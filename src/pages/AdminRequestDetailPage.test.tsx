@@ -201,7 +201,7 @@ describe('승인 폼', () => {
     // 시작일은 승인자가 고를 것이 아니라 VM이 만들어지는 날이므로 칸이 없다.
     // 본문에 오늘이 실리는 것은 아래 제출 본문 대조가 지킨다.
     expect(screen.queryByLabelText('사용 시작일')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('사용 종료일')).toHaveValue('2026-12-20')
+    expect(screen.getByLabelText('사용 종료일')).toHaveValue('2099-12-20')
     expect(screen.getByLabelText('배치 노드')).toHaveValue('')
     // 프리필 락: 희망 호스트명이 그대로 채워져 있어야 승인 시 자동 생성으로
     // 조용히 무시되지 않는다.
@@ -222,7 +222,7 @@ describe('승인 폼', () => {
     expect(approveBodies[0].requestId).toBe(uuid(201))
     expect(approveBodies[0].body).toEqual({
       grantedStartDate: todayKstDate(),
-      grantedEndDate: '2026-12-20',
+      grantedEndDate: '2099-12-20',
       comment: null,
       vm: {
         grantedVcpu: 2,

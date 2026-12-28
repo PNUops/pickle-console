@@ -28,7 +28,7 @@ function baseRequest(): Omit<
     requesterName: regularUser.name,
     type: 'VM',
     extraNote: null,
-    reqEndDate: '2026-12-20',
+    reqEndDate: '2099-12-20',
     displayName: '캡스톤 백엔드 서버',
     vm: {
       imageId: uuid(1),
@@ -97,7 +97,7 @@ function initialRequests(): RequestDetail[] {
         decision: 'APPROVE',
         comment: '요청 사양 그대로 승인합니다.',
         grantedStartDate: '2026-07-15',
-        grantedEndDate: '2026-12-20',
+        grantedEndDate: '2099-12-20',
         decidedAt: '2026-07-08T14:03:00+09:00',
       },
       vm: {
@@ -153,7 +153,7 @@ function initialRequests(): RequestDetail[] {
         decision: 'APPROVE',
         comment: '분당 요청 수만 조정해 승인합니다.',
         grantedStartDate: '2026-07-15',
-        grantedEndDate: '2026-12-20',
+        grantedEndDate: '2099-12-20',
         decidedAt: '2026-07-09T14:00:00+09:00',
       },
       // 승인자가 정한 것만 값이 있다 — 나머지는 서비스 기본값이다.

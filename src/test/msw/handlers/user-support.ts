@@ -38,7 +38,7 @@ export function supportFixture(userId: string, orgId?: string, role = 'SYS_ADMIN
     memberships: user.memberships.map((row) => ({ ...row, resourceCounts: connected && row.workspaceId === uuid(11) ? [{ type: 'VM', count: 1 }] : [] })),
     invitationsVisible: role !== 'USER',
     invitations: connected && role !== 'USER' ? [{ id: uuid(501), workspaceId: uuid(11), workspaceName: '연구팀', workspaceKind: 'LAB', role: 'MEMBER', status: joined ? 'ACCEPTED' : 'PENDING', matchedBy: joined ? 'ACCEPTED' : 'EMAIL', acceptedAt: joined ? '2026-10-04T01:00:00Z' : null }] : [],
-    requests: connected ? [{ id: uuid(201), type: 'VM', status: 'APPROVED', workspaceId: uuid(11), workspaceName: '연구팀', orgId: uuid(1), orgName: '정보컴퓨터공학부 실습지원센터', applicant: false, recipientId: joined || pendingRecipientVisible ? uuid(601) : null, recipientStatus: joined ? 'CREATED' : pendingRecipientVisible ? 'PENDING_JOIN' : null, resourceId: joined ? uuid(100) : null, grantedEndDate: '2026-12-31', reason: null }] : [],
+    requests: connected ? [{ id: uuid(201), type: 'VM', status: 'APPROVED', workspaceId: uuid(11), workspaceName: '연구팀', orgId: uuid(1), orgName: '정보컴퓨터공학부 실습지원센터', applicant: false, recipientId: joined || pendingRecipientVisible ? uuid(601) : null, recipientStatus: joined ? 'CREATED' : pendingRecipientVisible ? 'PENDING_JOIN' : null, resourceId: joined ? uuid(100) : null, grantedEndDate: '2099-12-31', reason: null }] : [],
     resources: connected ? [resource] : [],
   }
 }
@@ -114,7 +114,7 @@ export const userSupportHandlers: RequestHandler[] = [
     const impact: ProfileImpact = {
       actorAccessImpact: { fingerprint: 'fixture-profile-impact', increases: [], pendingResourceOwners: [] },
       action: body.action, userId: user.id, observedAt: '2026-10-04T01:00:00Z', candidateStatus, claimsPossible, studentNoWillChange,
-      invitations: claimsPossible && user.id === uuid(42) ? [{ id: uuid(501), workspaceId: uuid(11), workspaceName: '연구팀', workspaceKind: 'LAB', role: 'MEMBER', status: 'PENDING', matchedBy: 'STUDENT_NO', acceptedAt: null, alreadyMember: true, recipients: [{ requestId: uuid(201), orgId: uuid(1), type: 'VM', requestStatus: 'APPROVED', status: 'PENDING_JOIN', projectedStatus: 'QUEUED', grantedEndDate: '2026-12-31' }] }] : [],
+      invitations: claimsPossible && user.id === uuid(42) ? [{ id: uuid(501), workspaceId: uuid(11), workspaceName: '연구팀', workspaceKind: 'LAB', role: 'MEMBER', status: 'PENDING', matchedBy: 'STUDENT_NO', acceptedAt: null, alreadyMember: true, recipients: [{ requestId: uuid(201), orgId: uuid(1), type: 'VM', requestStatus: 'APPROVED', status: 'PENDING_JOIN', projectedStatus: 'QUEUED', grantedEndDate: '2099-12-31' }] }] : [],
     }
     return HttpResponse.json(impact)
   }),

@@ -40,6 +40,7 @@ export const CHART_RESIDUAL = '#64748b' // neutral-500
 /** 기준선(최대치·용량) — 자료가 아니라 배경 맥락이므로 중립색 얇은 파선. */
 export const CHART_REFERENCE = '#94a3b8' // neutral-400
 /** 격자 — 표면에서 한 단계만 떨어진 실선 hairline. */
-export const CHART_GRID = '#e2e8f0' // neutral-200
+// 캔버스는 CSS 변수를 못 읽어서 밝은 화면과 어두운 화면 모두에서 옅게 보이는 반투명 회색을 쓴다.
+export const CHART_GRID = 'rgb(100 116 139 / 0.25)'
 /** 축 글자 — 자료 색이 아니라 글자 토큰을 쓴다. */
 export const CHART_AXIS_TEXT = '#64748b' // neutral-500

@@ -41,7 +41,8 @@ describe('실시간 현황', () => {
     const normal = screen.getByRole('list', { name: '보통 서버' })
     expect(within(normal).getByText('메모리 93%')).toBeInTheDocument()
     expect(screen.getByText('며칠째 거의 쓰지 않는 서버가', { exact: false })).toBeInTheDocument()
-    expect(screen.getByText('1대의 사용률을 읽지 못했어요.')).toBeInTheDocument()
+    expect(screen.getByText('1대는 하이퍼바이저에서 실행 중인지 확인하지 못했어요.')).toBeInTheDocument()
+    expect(screen.getByText('실행 확인')).toBeInTheDocument()
   })
 
   test('서버를 누르면 최근 1시간 그래프와 상세 화면 링크를 보여 줘요', async () => {
@@ -83,6 +84,30 @@ describe('실시간 현황', () => {
     expect(screen.getByText('최근 1시간 동안 AI 요청이 없어요.')).toBeInTheDocument()
     expect(screen.getByText('켜져 있는 서버가 없어요.')).toBeInTheDocument()
     expect(screen.getByText('게이트웨이 보고가 30초 넘게 없어요.')).toBeInTheDocument()
+  })
+
+  test('실행을 확인한 서버는 사용률이 비어도 경고하지 않고, 확인하지 못한 서버만 알려 줘요', async () => {
+    const confirmed = liveUsageFixture()
+    confirmed.vms = { ...confirmed.vms, running: 5, measured: 5, busy: 0, idle: 0, complete: true, top: confirmed.vms.top.map((vm) => ({ ...vm, busy: false, idle: false })) }
+    server.use(
+      refreshSuccessHandler('access-org-admin', orgAdminUser),
+      http.get('*/api/v1/admin/live-usage', () => HttpResponse.json(confirmed)),
+    )
+    const view = renderApp('/admin/live-usage')
+    expect(await screen.findByText('서버 정상')).toBeInTheDocument()
+    expect(screen.queryByText(/실행 중인지 확인하지 못했어요/)).not.toBeInTheDocument()
+    // data-lit-01 is confirmed running but has no CPU figure; it keeps the existing empty display
+    await userEvent.click(screen.getByRole('button', { name: /보통 / }))
+    const row = within(screen.getByRole('list', { name: '보통 서버' })).getByRole('button', { name: 'data-lit-01 자세히 보기' })
+    expect(within(row).getByText('?')).toBeInTheDocument()
+    view.unmount()
+
+    const partial = liveUsageFixture()
+    partial.vms = { ...partial.vms, running: 5, measured: 4, busy: 0, complete: false, top: partial.vms.top.map((vm) => ({ ...vm, busy: false })) }
+    server.use(http.get('*/api/v1/admin/live-usage', () => HttpResponse.json(partial)))
+    renderApp('/admin/live-usage')
+    expect(await screen.findByText('일부 서버 실행 확인 안 됨')).toBeInTheDocument()
+    expect(screen.getByText('1대는 하이퍼바이저에서 실행 중인지 확인하지 못했어요.')).toBeInTheDocument()
   })
 
   test('일반 사용자는 들어올 수 없어요', async () => {

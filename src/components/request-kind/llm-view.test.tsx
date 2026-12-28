@@ -30,7 +30,7 @@ function llmKeyRequest(spec: Partial<NonNullable<RequestDetail['llmKey']>>): Req
     type: 'LLM_API_KEY',
     purpose: '캡스톤 챗봇 개발',
     extraNote: null,
-    reqEndDate: '2026-12-20',
+    reqEndDate: '2099-12-20',
     displayName: '캡스톤 챗봇 키',
     llmKey: {
       reqRpm: null,
@@ -201,7 +201,7 @@ describe('LLM API 키 신청 — 승인 폼', () => {
     expect(approved).toEqual([
       {
         grantedStartDate: todayKstDate(),
-        grantedEndDate: '2026-12-20',
+        grantedEndDate: '2099-12-20',
         comment: null,
         llmKey: {
           grantedRpm: null,

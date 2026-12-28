@@ -19,7 +19,7 @@ const buttonVariants = cva(
         secondary:
           'border border-stroke-default bg-surface-card text-foreground-secondary hover:bg-surface-subtle active:bg-surface-muted disabled:text-foreground-disabled',
         danger:
-          'bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-800 disabled:bg-danger-300',
+          'bg-danger-fill text-white hover:bg-danger-fill-hover active:bg-danger-fill-pressed disabled:bg-danger-300',
         ghost:
           'text-foreground-secondary hover:bg-surface-subtle hover:text-foreground-primary active:bg-surface-muted disabled:text-foreground-disabled',
       },

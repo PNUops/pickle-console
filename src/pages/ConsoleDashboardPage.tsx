@@ -25,6 +25,7 @@ import {
   StatTile,
 } from '../components/ui'
 import { formatDateTime, formatDday, kstDateString } from '../lib/format'
+import { CourseGuidance } from '../components/course-guidance/CourseGuidance'
 
 
 /** 만료 임박으로 취급하는 잔여 일수 상한. */
@@ -128,6 +129,8 @@ export function ConsoleDashboardPage() {
         </div>
       </div>
 
+      <CourseGuidance summary />
+
       {/* 지표 타일 */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile
@@ -227,7 +230,7 @@ export function ConsoleDashboardPage() {
             <p className="text-sm text-neutral-500">아직 사용 중인 리소스가 없어요.</p>
             <Link
               to={consolePaths.newRequest(scope)}
-              className="mt-3 inline-flex h-9 items-center rounded-lg bg-primary-600 px-4 text-sm font-medium text-white hover:bg-primary-700"
+              className="mt-3 inline-flex h-9 items-center rounded-lg bg-brand-fill px-4 text-sm font-medium text-white hover:bg-brand-fill-hover"
             >
               첫 리소스 신청하기
             </Link>

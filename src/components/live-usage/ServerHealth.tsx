@@ -109,7 +109,7 @@ export function ServerHealth({ vms, onOpen }: { vms: Vms; onOpen: (vm: AdminLive
           )}
           {!vms.complete && (
             <p className="type-caption mt-2 text-warning-700">
-              켜진 서버 {vms.running}대 중 {vms.running - vms.measured}대의 지금 사용률을 읽지 못했어요.
+              켜진 서버 {vms.running}대 중 {vms.running - vms.measured}대는 하이퍼바이저에서 실행 중인지 확인하지 못했어요.
             </p>
           )}
         </>

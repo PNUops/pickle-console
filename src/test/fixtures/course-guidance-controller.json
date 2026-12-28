@@ -1,0 +1,58 @@
+{
+  "courses": [
+    {
+      "id": "6923af65-4d70-4417-8a88-07f85c2a4781",
+      "name": "합성 공간 6fc5bfa0-1e61-4b64-a798-99d177183897",
+      "kind": "COURSE",
+      "myRole": "MEMBER"
+    },
+    {
+      "id": "b7349ad8-2849-47ac-8ea2-f4dd639d56ca",
+      "name": "합성 공간 92b4bb0b-a319-484b-993d-48b68aadda96",
+      "kind": "COURSE",
+      "myRole": "MEMBER"
+    }
+  ],
+  "reservations": {
+    "content": [
+      {
+        "id": "af934f1f-c64a-4674-a73c-615dc9115ffc",
+        "workspaceId": "b7349ad8-2849-47ac-8ea2-f4dd639d56ca",
+        "type": "LLM_API_KEY",
+        "displayName": "합성 예약",
+        "requestStatus": "APPROVED",
+        "recipientStatus": "CREATED",
+        "resource": {
+          "id": "d8239c00-d6e9-4248-b70e-591bece6eb18",
+          "name": "합성 키",
+          "vmStatus": null,
+          "llmStatus": "PENDING",
+          "paidProvisioningState": "NOT_CONNECTED"
+        },
+        "resourceAccessible": true,
+        "nextAction": "ISSUE_KEY"
+      },
+      {
+        "id": "e4b3b342-a899-4393-ab7b-c8a706b9df65",
+        "workspaceId": "b7349ad8-2849-47ac-8ea2-f4dd639d56ca",
+        "type": "VM",
+        "displayName": "합성 예약",
+        "requestStatus": "APPROVED",
+        "recipientStatus": "CREATED",
+        "resource": {
+          "id": "bad0b064-1f99-460e-bf6b-0afe30e72688",
+          "name": "합성 VM",
+          "vmStatus": "CREATING",
+          "llmStatus": null,
+          "paidProvisioningState": null
+        },
+        "resourceAccessible": true,
+        "nextAction": "OPEN_RESOURCE"
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2,
+    "totalPages": 1
+  }
+}

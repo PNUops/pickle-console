@@ -55,8 +55,8 @@ function Metric({ label, value, unit, icon, tone, children }: { label: string; v
     amber: 'border-amber-100 bg-linear-to-br from-amber-50 to-orange-50/50 text-amber-950',
   }
   return <article className={`relative overflow-hidden rounded-2xl border p-5 shadow-sm sm:p-6 ${colors[tone]}`}>
-    <div aria-hidden="true" className="absolute -right-3 -top-4 size-24 rounded-full bg-white/50" />
-    <div className="relative flex items-center justify-between gap-3"><h2 className="text-sm font-semibold">{label}</h2><span aria-hidden="true" className="rounded-xl bg-white/80 p-2">{icon}</span></div>
+    <div aria-hidden="true" className="absolute -right-3 -top-4 size-24 rounded-full bg-white/50 dark:bg-white/5" />
+    <div className="relative flex items-center justify-between gap-3"><h2 className="text-sm font-semibold">{label}</h2><span aria-hidden="true" className="rounded-xl bg-white/80 p-2 dark:bg-white/10">{icon}</span></div>
     <div className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl [overflow-wrap:anywhere]">{value}{unit && <span className="ml-2 text-base font-medium">{unit}</span>}</div>
     {children && <div className="mt-4 text-sm opacity-80">{children}</div>}
   </article>
@@ -112,17 +112,17 @@ export function AdminPerformancePage() {
 
   return (
     <div className="space-y-6">
-      <header className="relative overflow-hidden rounded-2xl bg-linear-to-br from-primary-950 via-primary-800 to-primary-600 px-6 py-7 text-white shadow-elevation-2 sm:px-8 sm:py-8">
+      <header className="relative overflow-hidden rounded-2xl bg-linear-to-br from-[#0c2933] via-[#1e4d5b] to-primary-600 px-6 py-7 text-white shadow-elevation-2 sm:px-8 sm:py-8">
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-28 size-80 rounded-full border-[36px] border-white/5" />
         <div aria-hidden="true" className="pointer-events-none absolute right-32 top-14 size-44 rounded-full bg-cyan-300/10 blur-2xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
-          <div><p className="text-xs font-semibold tracking-[0.2em] text-primary-200">PNU CLOUD</p><h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">활용 성과</h1>
+          <div><p className="text-xs font-semibold tracking-[0.2em] text-[#b3dfe6]">PNU CLOUD</p><h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">활용 성과</h1>
           </div>
 
         </div>
       </header>
 
-      {usageAllowed && <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-lg font-semibold">LLM 활용</h2>{data && <p className="mt-1 text-sm text-foreground-muted">{data.from && data.to ? `${data.from} ~ ${data.to}` : '이용 기록이 없어요'}</p>}</div><div role="group" aria-label="활용 성과 조회 기간" className="flex flex-wrap gap-1 rounded-xl bg-neutral-100 p-1">{PERIODS.map((period) => <button key={period.label} type="button" aria-pressed={days === period.value} onClick={() => change({ days: period.value })} className={`cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus-ring ${days === period.value ? 'bg-primary-600 text-white shadow-sm' : 'text-foreground-secondary hover:bg-white'}`}>{period.label}</button>)}</div></div>}
+      {usageAllowed && <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-lg font-semibold">LLM 활용</h2>{data && <p className="mt-1 text-sm text-foreground-muted">{data.from && data.to ? `${data.from} ~ ${data.to}` : '이용 기록이 없어요'}</p>}</div><div role="group" aria-label="활용 성과 조회 기간" className="flex flex-wrap gap-1 rounded-xl bg-neutral-100 p-1">{PERIODS.map((period) => <button key={period.label} type="button" aria-pressed={days === period.value} onClick={() => change({ days: period.value })} className={`cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus-ring ${days === period.value ? 'bg-primary-600 text-white shadow-sm' : 'text-foreground-secondary hover:bg-white dark:hover:bg-surface-card'}`}>{period.label}</button>)}</div></div>}
 
       {!available && <EmptyState title="볼 수 있는 활용 성과가 없어요" />}
       {usageAllowed && usage.isPending && <Spinner label="LLM 이용 내역을 불러오고 있어요" />}

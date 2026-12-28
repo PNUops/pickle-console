@@ -115,7 +115,9 @@ export function liveUsageDemo(nowMs = Date.now()): AdminLiveUsage {
     ...live.vms,
     total: 18, running: vms.length, runningVcpu: vms.reduce((total, vm) => total + vm.vcpu, 0),
     runningMemoryMb: vms.reduce((total, vm) => total + vm.memoryMb, 0),
-    measured: vms.filter((vm) => vm.cpuPercent != null).length,
+    // measured counts VMs the hypervisor confirms as running; a confirmed VM may still have no CPU figure.
+    measured: vms.length,
+    complete: true,
     busy: vms.filter((vm) => vm.busy).length,
     idle: vms.filter((vm) => vm.idle).length,
     top: vms,

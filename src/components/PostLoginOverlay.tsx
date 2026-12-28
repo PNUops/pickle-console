@@ -54,7 +54,7 @@ export function PostLoginOverlay() {
       aria-hidden="true"
       inert
       onAnimationEnd={() => setVisible(false)}
-      className="post-login-overlay pointer-events-none fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 bg-neutral-950 px-6 text-center"
+      className="post-login-overlay pointer-events-none fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 bg-[#020617] px-6 text-center"
     >
       <Logo tone="inverse" className="pointer-events-none" />
       <p className="max-w-full break-words text-lg font-semibold text-white">

@@ -155,7 +155,7 @@ test('a midnight change must be reviewed before the approval sends a new start d
 test('the request search and submitted period filters survive an exact detail and list roundtrip', async () => {
   const user = userEvent.setup()
   server.use(refreshSuccessHandler('access-sys-viewer', sysViewerUser))
-  const source = `/admin/requests?org=${uuid(1)}&status=all&relatedUserId=${uuid(42)}&q=${encodeURIComponent('캡스톤')}&requestedEndFrom=2026-12-01&requestedEndTo=2026-12-31&reqIndefinite=false`
+  const source = `/admin/requests?org=${uuid(1)}&status=all&relatedUserId=${uuid(42)}&q=${encodeURIComponent('캡스톤')}&requestedEndFrom=2099-12-01&requestedEndTo=2099-12-31&reqIndefinite=false`
   renderApp(source)
   const table = await screen.findByRole('table', { name: '관리자 신청 목록' })
   await user.click(within(table).getAllByRole('link')[0])
@@ -164,11 +164,11 @@ test('the request search and submitted period filters survive an exact detail an
   await screen.findByRole('table', { name: '관리자 신청 목록' })
   expect(currentPath()).toBe(source)
   expect(screen.getByLabelText('신청 검색')).toHaveValue('캡스톤')
-  expect(screen.getByLabelText('희망 종료일 이후')).toHaveValue('2026-12-01')
+  expect(screen.getByLabelText('희망 종료일 이후')).toHaveValue('2099-12-01')
 })
 
 test('request list wire rejects an indefinite filter combined with either end-date bound', async () => {
-  for (const bound of [{ requestedEndFrom: '2026-12-01' }, { requestedEndTo: '2026-12-31' }]) {
+  for (const bound of [{ requestedEndFrom: '2099-12-01' }, { requestedEndTo: '2099-12-31' }]) {
     await expect(fetchAdminRequests({ orgId: uuid(1), reqIndefinite: true, ...bound }))
       .rejects.toMatchObject({ problem: { code: 'VALIDATION_FAILED', status: 422 } })
   }
@@ -180,7 +180,7 @@ test('switching to indefinite requests clears both date bounds before querying',
   adminRequestStore.push(submittedAdminRequest(9700))
   server.use(refreshSuccessHandler('access-sys-viewer', sysViewerUser),
     http.get('*/api/v1/admin/requests', ({ request }) => { queries.push(new URL(request.url).searchParams) }))
-  renderApp(`/admin/requests?org=${uuid(1)}&requestedEndFrom=2026-12-01&requestedEndTo=2026-12-31&reqIndefinite=false`)
+  renderApp(`/admin/requests?org=${uuid(1)}&requestedEndFrom=2099-12-01&requestedEndTo=2099-12-31&reqIndefinite=false`)
   await screen.findByRole('table', { name: '관리자 신청 목록' })
   await user.selectOptions(screen.getByLabelText('희망 기간 종류'), 'true')
   await waitFor(() => expect(queries.at(-1)?.get('reqIndefinite')).toBe('true'))
@@ -193,8 +193,8 @@ test('switching to indefinite requests clears both date bounds before querying',
 })
 
 test.each([
-  ['희망 종료일 이후', 'requestedEndFrom', '2026-12-01'],
-  ['희망 종료일 이전', 'requestedEndTo', '2026-12-31'],
+  ['희망 종료일 이후', 'requestedEndFrom', '2099-12-01'],
+  ['희망 종료일 이전', 'requestedEndTo', '2099-12-31'],
 ] as const)('entering %s from indefinite requests switches to a finite query', async (label, parameter, value) => {
   const queries: URLSearchParams[] = []
   adminRequestStore.push(submittedAdminRequest(9700))
@@ -215,7 +215,7 @@ test('a mixed direct request URL gives indefinite precedence in the wire and exa
   adminRequestStore.push(submittedAdminRequest(9700))
   server.use(refreshSuccessHandler('access-sys-viewer', sysViewerUser),
     http.get('*/api/v1/admin/requests', ({ request }) => { queries.push(new URL(request.url).searchParams) }))
-  renderApp(`/admin/requests?org=${uuid(1)}&requestedEndFrom=2026-12-01&requestedEndTo=2026-12-31&reqIndefinite=true`)
+  renderApp(`/admin/requests?org=${uuid(1)}&requestedEndFrom=2099-12-01&requestedEndTo=2099-12-31&reqIndefinite=true`)
   await waitFor(() => expect(queries.length).toBeGreaterThan(0))
   expect(queries.every((query) => !query.has('requestedEndFrom') && !query.has('requestedEndTo'))).toBe(true)
   const table = await screen.findByRole('table', { name: '관리자 신청 목록' })
@@ -368,12 +368,12 @@ test('empty search results and reversed requested end dates keep the list filter
   renderApp(`/admin/requests?org=${uuid(1)}&q=missing-request`)
   await screen.findByText('표시할 신청이 없어요.')
   expect(screen.getByLabelText('신청 검색')).toHaveValue('missing-request')
-  fireEvent.change(screen.getByLabelText('희망 종료일 이후'), { target: { value: '2026-12-31' } })
-  fireEvent.change(screen.getByLabelText('희망 종료일 이전'), { target: { value: '2026-12-01' } })
+  fireEvent.change(screen.getByLabelText('희망 종료일 이후'), { target: { value: '2099-12-31' } })
+  fireEvent.change(screen.getByLabelText('희망 종료일 이전'), { target: { value: '2099-12-01' } })
   await screen.findByText('희망 종료일 범위의 앞뒤 날짜를 확인해 주세요.')
   expect(screen.queryByText('신청 목록 불러오는 중')).not.toBeInTheDocument()
   await user.clear(screen.getByLabelText('신청 검색'))
-  expect(screen.getByLabelText('희망 종료일 이후')).toHaveValue('2026-12-31')
+  expect(screen.getByLabelText('희망 종료일 이후')).toHaveValue('2099-12-31')
 })
 
 test('the operating task URL actually applies the VM filter and returns to its request', async () => {
@@ -512,11 +512,30 @@ test('a late domain intervention response cannot close or relabel a different in
   expect(screen.queryByText('원래 대상의 해제 접수 결과')).not.toBeInTheDocument()
 })
 
+test.each([true, false])('domain approval shows current name availability without a quota (available: %s)', async (available) => {
+  const request = { ...submittedAdminRequest(401), type: 'DOMAIN' as const, vm: undefined, domain: { label: 'site', rootDomain: 'example.test' } }
+  adminRequestStore.push(request)
+  const context = approvalContextFixture(uuid(201))
+  context.type = 'DOMAIN'
+  context.vm = null
+  context.domain = { fqdn: 'site.example.test', available }
+  server.use(refreshSuccessHandler('access-sys-admin', sysAdminUser), http.get('*/api/v1/admin/requests/:requestId/context', () => HttpResponse.json(context)))
+
+  renderApp(`/admin/requests/${request.id}?org=${uuid(1)}`)
+
+  await screen.findByRole('heading', { name: '도메인 현황' })
+  expect(screen.getByText(available ? '비어 있음' : '이미 사용 중')).toBeInTheDocument()
+  expect(screen.queryByText('워크스페이스 보유')).not.toBeInTheDocument()
+  const warning = screen.queryByText('현재 이 이름을 사용할 수 없어요. 신청자에게 다른 이름을 받아 주세요.')
+  if (available) expect(warning).not.toBeInTheDocument()
+  else expect(warning).toBeInTheDocument()
+})
+
 test('a legacy approved domain with no immutable resource link reports unknown association rather than creation failure', async () => {
   const request = { ...submittedAdminRequest(401), type: 'DOMAIN' as const, status: 'APPROVED' as const, vm: undefined, domain: { label: 'old-issued', rootDomain: 'example.test', grantedFqdn: 'old-issued.example.test' } }
   adminRequestStore.push(request)
   const context = approvalContextFixture(uuid(201))
-  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: 'old-issued.example.test', available: false, held: 1, cap: 3 }
+  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: 'old-issued.example.test', available: false }
   server.use(refreshSuccessHandler('access-org-viewer', orgViewerUser), http.get('*/api/v1/admin/requests/:requestId/context', () => HttpResponse.json(context)))
   renderApp(`/admin/requests/${request.id}?org=${uuid(1)}`)
   await screen.findByText(/이 신청의 확정 자원 ID 연결 기록이 없어요/)
@@ -530,7 +549,7 @@ test('an immutable domain result opens its original ID and returns to the same f
   const request = { ...submittedAdminRequest(401), type: 'DOMAIN' as const, status: 'APPROVED' as const, vm: undefined, domain: { label: 'myblog', rootDomain: 'pusan.dev', grantedFqdn: domain.fqdn } }
   adminRequestStore.push(request)
   const context = approvalContextFixture(uuid(201))
-  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: domain.fqdn, available: false, held: 1, cap: 3 }
+  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: domain.fqdn, available: false }
   context.generatedResources = [{ id: domain.id, type: 'DOMAIN', name: domain.fqdn, state: domain.status, orgId: domain.orgId!, workspaceId: domain.workspaceId!, recipientId: null, createdAt: domain.createdAt!, recordUpdatedAt: domain.updatedAt!, canReadDetail: true, renewDueAt: domain.renewDueAt, releasedAt: null, reservedUntil: null }]
   server.use(refreshSuccessHandler('access-org-viewer', orgViewerUser), http.get('*/api/v1/admin/requests/:requestId/context', () => HttpResponse.json(context)))
   const list = `/admin/requests?org=${uuid(1)}&status=all&type=DOMAIN`
@@ -552,7 +571,7 @@ test('a removed original domain displays its actual lifecycle records without op
   const request = { ...submittedAdminRequest(401), type: 'DOMAIN' as const, status: 'APPROVED' as const, vm: undefined, domain: { label: 'myblog', rootDomain: 'pusan.dev', grantedFqdn: domain.fqdn } }
   adminRequestStore.push(request)
   const context = approvalContextFixture(uuid(201))
-  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: domain.fqdn, available: false, held: 1, cap: 3 }
+  context.type = 'DOMAIN'; context.vm = null; context.domain = { fqdn: domain.fqdn, available: false }
   context.generatedResources = [{ id: uuid(8888), type: 'DOMAIN', name: domain.fqdn, state: 'REMOVED', orgId: domain.orgId!, workspaceId: domain.workspaceId!, recipientId: null, createdAt: domain.createdAt!, recordUpdatedAt: request.updatedAt, canReadDetail: false, renewDueAt: '2026-09-01T00:00:00+09:00', releasedAt: '2026-09-02T00:00:00+09:00', reservedUntil: null }]
   server.use(refreshSuccessHandler('access-org-viewer', orgViewerUser), http.get('*/api/v1/admin/requests/:requestId/context', () => HttpResponse.json(context)))
   renderApp(`/admin/requests/${request.id}?org=${uuid(1)}`)

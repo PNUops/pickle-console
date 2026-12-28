@@ -1,4 +1,5 @@
 import { resourceDeadlineHandlers } from './handlers/resource-deadlines'
+import { courseGuidanceHandlers } from './handlers/course-guidance'
 /**
  * 목 핸들러 목록.
  *
@@ -52,6 +53,7 @@ import { vmNetworkPolicyHandlers } from './handlers/vm-network-policy'
 
 /** Add feature API mock handlers here (or compose them from feature modules). */
 export const handlers: RequestHandler[] = [
+  ...courseGuidanceHandlers,
   ...courseReportHandlers,
   ...liveUsageHandlers,
   ...resourceDeadlineHandlers,

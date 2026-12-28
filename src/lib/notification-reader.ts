@@ -9,12 +9,24 @@ import { authorityKey } from '../auth/institution-authority'
 import { isUuid } from './validation'
 
 export const USAGE_ALERT_EVENT = 'llm.usage.threshold'
+const ACCOUNT_SHORTAGE_ALERT_EVENT = 'llm.account.allocation_shortage'
 
-/** A new usage read may navigate only to its ordinary key detail route. */
-export function usageNotificationPath(notification: NotificationView): string | null {
-  if (notification.event !== USAGE_ALERT_EVENT || !notification.linkPath) return null
-  const match = /^\/console\/llm-keys\/([^/?#]+)$/.exec(notification.linkPath)
-  return match && isUuid(match[1]) ? notification.linkPath : null
+export function requiresFreshNotificationRead(event: string): boolean {
+  return event === USAGE_ALERT_EVENT || event === ACCOUNT_SHORTAGE_ALERT_EVENT
+}
+
+/** Navigate from the matching read response using only the event's detail route. */
+export function reauthorizedNotificationPath(requested: NotificationView, fresh: NotificationView): string | null {
+  if (fresh.id !== requested.id || fresh.event !== requested.event || !fresh.linkPath) return null
+  if (fresh.event === USAGE_ALERT_EVENT) {
+    const match = /^\/console\/llm-keys\/([0-9a-fA-F-]{36})$/.exec(fresh.linkPath)
+    return match && match[0] === fresh.linkPath && isUuid(match[1]) ? fresh.linkPath : null
+  }
+  if (fresh.event === ACCOUNT_SHORTAGE_ALERT_EVENT) {
+    const match = /^\/admin\/llm\/accounts\/([0-9a-fA-F-]{36})\?org=([0-9a-fA-F-]{36})$/.exec(fresh.linkPath)
+    return match && match[0] === fresh.linkPath && isUuid(match[1]) && isUuid(match[2]) ? fresh.linkPath : null
+  }
+  return null
 }
 
 export interface NotificationReader { account: string; context: string }
@@ -52,7 +64,7 @@ export const notificationKeys = {
 
 interface OwnedList { reader: NotificationReader; response: NotificationPage }
 
-/** Only usage events require renewed resource access; legacy inbox policy is preserved. */
+/** Resource alerts require renewed access before display; legacy inbox policy is preserved. */
 export function useNotificationList(reader: NotificationReader | null,
   params: Parameters<typeof fetchNotifications>[0], enabled = true) {
   const current = useCurrentNotificationReader(reader)
@@ -79,7 +91,7 @@ export function useNotificationList(reader: NotificationReader | null,
   const currentResponse = record != null && record === query.data
     && sameNotificationReader(record.reader, reader) && !query.isFetching && !query.isError && !readPending
   const data = record == null || reader == null ? undefined : currentResponse ? record.response
-    : { ...record.response, content: record.response.content.filter((row) => row.event !== USAGE_ALERT_EVENT) }
+    : { ...record.response, content: record.response.content.filter((row) => !requiresFreshNotificationRead(row.event)) }
   return { ...query, data, currentResponse, showingLegacySnapshot: record != null && !currentResponse,
     isPending: reader != null && enabled && !currentResponse && !query.isError }
 }
