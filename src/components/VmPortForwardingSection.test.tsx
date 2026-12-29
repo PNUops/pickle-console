@@ -33,7 +33,7 @@ describe('VM 도메인·포트 탭 — 포트포워딩', () => {
     expect(await screen.findByText(
       'SSH 게이트웨이 주소를 확인할 수 없어 로컬 포워딩 명령을 표시하지 못해요.',
     )).toBeInTheDocument()
-    expect(screen.queryByText(/ssh -L/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/ssh .*-L/)).not.toBeInTheDocument()
   })
 
   test('keeps the SSH forwarding command when the gateway is available', async () => {
@@ -41,7 +41,7 @@ describe('VM 도메인·포트 탭 — 포트포워딩', () => {
     renderPublishTab(uuid(56))
 
     expect(await screen.findByText(
-      'ssh -L <로컬포트>:localhost:<VM포트> algo-judge@ssh.example.test',
+      'ssh -i ~/.ssh/pickle-algo-judge.pem -o IdentitiesOnly=yes -L <로컬포트>:localhost:<VM포트> algo-judge@ssh.example.test',
     )).toBeInTheDocument()
   })
 
