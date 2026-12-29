@@ -45,6 +45,26 @@ describe('VM 시작 도우미', () => {
     expect(screen.getByText(new RegExp(`sudo tee ${page}$`))).toBeInTheDocument()
   })
 
+  test('Rocky VM에는 Docker 설치 앞에 준비와 재부팅 단계를 보여준다', async () => {
+    await openVm('OWNER', { sshUsername: 'rocky' })
+    await userEvent.click(screen.getByRole('button', { name: 'Docker 쓰기' }))
+
+    expect(
+      screen.getByText('sudo dnf install -y iptables-nft kernel-modules-extra && sudo reboot'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('3. Docker 설치하기')).toBeInTheDocument()
+    expect(screen.getByText('5. 인터넷 주소 연결하기')).toBeInTheDocument()
+  })
+
+  test('Ubuntu VM에는 Docker 준비 단계가 없다', async () => {
+    await openVm('OWNER', { sshUsername: 'ubuntu' })
+    await userEvent.click(screen.getByRole('button', { name: 'Docker 쓰기' }))
+
+    expect(screen.queryByText(/sudo reboot/)).not.toBeInTheDocument()
+    expect(screen.getByText('2. Docker 설치하기')).toBeInTheDocument()
+    expect(screen.getByText('4. 인터넷 주소 연결하기')).toBeInTheDocument()
+  })
+
   test('마지막 단계에서 도메인·포트 탭으로 넘어간다', async () => {
     await openVm('OWNER')
     await userEvent.click(screen.getByRole('button', { name: 'Docker 쓰기' }))

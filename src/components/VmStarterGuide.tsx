@@ -19,6 +19,10 @@ function commandsFor(sshUsername?: string | null) {
   const install = (pkg: string) =>
     rocky ? `sudo dnf install -y ${pkg}` : `sudo apt update && sudo apt install -y ${pkg}`
   return {
+    // Without these packages Docker cannot start on Rocky. The kernel modules need the new kernel.
+    dockerPrepare: rocky
+      ? `${install('iptables-nft kernel-modules-extra')} && sudo reboot`
+      : null,
     // Rocky does not start a service on install. Debian and Ubuntu do.
     nginx: rocky ? `${install('nginx')} && sudo systemctl enable --now nginx` : install('nginx'),
     page: `echo '<h1>Hello, Pickle!</h1>' | sudo tee ${
@@ -54,6 +58,7 @@ export function VmStarterGuide({ vm, onOpenPublish }: { vm: VmDetail; onOpenPubl
 
   const commands = commandsFor(vm.sshUsername)
   const sshHost = displaySshGatewayHost(vm.sshHost)
+  const dockerStep = commands.dockerPrepare ? 3 : 2
 
   const terminalStep = (
     <Step title="1. 웹 터미널 열기">
@@ -71,8 +76,8 @@ export function VmStarterGuide({ vm, onOpenPublish }: { vm: VmDetail; onOpenPubl
     </Step>
   )
 
-  const domainStep = (port: number) => (
-    <Step title="4. 인터넷 주소 연결하기">
+  const domainStep = (step: number, port: number) => (
+    <Step title={`${step}. 인터넷 주소 연결하기`}>
       {vm.settingsEditAllowed ? (
         <>
           <Note>
@@ -121,23 +126,29 @@ export function VmStarterGuide({ vm, onOpenPublish }: { vm: VmDetail; onOpenPubl
             <Step title="3. 첫 페이지 만들기">
               <CodeBlock label="웹 터미널" code={commands.page} />
             </Step>
-            {domainStep(80)}
+            {domainStep(4, 80)}
           </ol>
         )}
 
         {goal === 'docker' && (
           <ol className="space-y-5">
             {terminalStep}
-            <Step title="2. Docker 설치하기">
+            {commands.dockerPrepare && (
+              <Step title="2. Docker에 필요한 패키지를 설치하고 재부팅하기">
+                <CodeBlock label="웹 터미널" code={commands.dockerPrepare} />
+                <Note>재부팅하면 터미널 연결이 끊겨요. 1분쯤 뒤에 터미널을 다시 열어 주세요.</Note>
+              </Step>
+            )}
+            <Step title={`${dockerStep}. Docker 설치하기`}>
               <CodeBlock label="웹 터미널" code="curl -fsSL https://get.docker.com | sudo sh" />
             </Step>
-            <Step title="3. 예제 컨테이너 실행하기">
+            <Step title={`${dockerStep + 1}. 예제 컨테이너 실행하기`}>
               <CodeBlock
                 label="웹 터미널"
                 code="sudo docker run -d --name web --restart unless-stopped -p 8080:80 nginx"
               />
             </Step>
-            {domainStep(8080)}
+            {domainStep(dockerStep + 2, 8080)}
           </ol>
         )}
 
