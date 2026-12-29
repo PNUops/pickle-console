@@ -77,6 +77,7 @@ import {
 import { RESOURCE_ROLE_LABELS, type ResourceRole } from '../lib/labels'
 import { INVALID_ID_MESSAGE, isUuid } from '../lib/validation'
 import { SshUsageGuide } from '../components/SshUsageGuide'
+import { VmStarterGuide } from '../components/VmStarterGuide'
 import { VmDomainsSection } from '../components/vm-domains/VmDomainsSection'
 import { domainPollRate } from '../components/vm-domains/domain-status'
 import { VmPortForwardingSection } from '../components/VmPortForwardingSection'
@@ -308,6 +309,7 @@ export function VmDetailPage() {
           </CardContent>
         </Card>
         <VmGpuCard gpu={data.gpu} />
+        <VmStarterGuide vm={data} onOpenPublish={() => selectTab('publish')} />
         <SshAccessSection vm={data} />
         <VmPasswordSection vm={data} />
       </TabPanel>
