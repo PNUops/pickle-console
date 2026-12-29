@@ -7,6 +7,7 @@ import { LlmKeyBodyRecordCard } from '../components/llm-key/LlmKeyBodyRecordCard
 import { LlmKeyInfoCard } from '../components/llm-key/LlmKeyInfoCard'
 import { LlmKeyIssueAction } from '../components/llm-key/LlmKeyIssueAction'
 import { LlmKeyNameCard } from '../components/llm-key/LlmKeyNameCard'
+import { LlmKeyToolSetupCard } from '../components/llm-key/LlmKeyToolSetupCard'
 import { RevokeKeyCard } from '../components/llm-key/RevokeKeyCard'
 import { ResourceAccessSection } from '../components/resource/ResourceAccessSection'
 import {
@@ -151,6 +152,7 @@ function KeyDetail({ llmKey }: { llmKey: LlmKeyDetail }) {
         {(status === 'ACTIVE' || status === 'SUSPENDED') && (
           <LlmKeyConnectionCard keyId={llmKey.id} />
         )}
+        {status === 'ACTIVE' && <LlmKeyToolSetupCard creditLimit={llmKey.creditLimit} />}
         <LlmKeyIssueAction llmKey={llmKey} status={status} />
       </TabPanel>
 
