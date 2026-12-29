@@ -96,7 +96,7 @@ export function VmPortForwardingSection({ vm }: { vm: VmDetail }) {
         {sshHost ? (
           <Alert variant="info" title="SSH 로컬 포워딩 (본인 접속용)">
             <code className="block overflow-x-auto rounded-md bg-neutral-900 px-3 py-2 font-mono text-xs text-neutral-100">
-              {`ssh -L <로컬포트>:localhost:<VM포트> ${vm.hostname}@${sshHost}`}
+              {`ssh -i ~/.ssh/pickle-${vm.hostname}.pem -o IdentitiesOnly=yes -L <로컬포트>:localhost:<VM포트> ${vm.hostname}@${sshHost}`}
             </code>
           </Alert>
         ) : (

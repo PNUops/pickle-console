@@ -54,9 +54,9 @@ export function SshUsageGuide({ hostname, sshHost, keyFile, className }: SshUsag
   const gateway = sshHost ?? '<SSH 게이트웨이>'
   const file = keyFile ?? '<개인키 파일>'
   const isWindows = tab === 'windows'
-  const keyPath = isWindows
-    ? `%USERPROFILE%\\.ssh\\${file}`
-    : `~/.ssh/${file}`
+  // Same path on every OS. ssh expands `~` itself, but it rejects %USERPROFILE%
+  // in a config file ("unknown key %U").
+  const keyPath = `~/.ssh/${file}`
 
   return (
     <div className={cn('space-y-4', className)}>
@@ -70,17 +70,23 @@ export function SshUsageGuide({ hostname, sshHost, keyFile, className }: SshUsag
 
       {/* 안내 본문은 OS별로 갈라지는 단일 흐름 — 활성 탭이 곧 패널이다. */}
       <TabPanel id={tab} active idPrefix={uid} className="space-y-4">
+        {isWindows && (
+          <p className="text-sm text-neutral-600">
+            명령 프롬프트(cmd)가 아니라 <strong>PowerShell</strong>에서 실행해 주세요.
+          </p>
+        )}
+
         <Step title="1. 개인키 파일 옮기기">
           {isWindows ? (
-            <Code>{`move %USERPROFILE%\\Downloads\\${file} %USERPROFILE%\\.ssh\\`}</Code>
+            <Code>{`mkdir -Force ~\\.ssh\nMove-Item -Force ~\\Downloads\\${file} ~\\.ssh\\`}</Code>
           ) : (
-            <Code>{`mv ~/Downloads/${file} ~/.ssh/`}</Code>
+            <Code>{`mkdir -p -m 700 ~/.ssh\nmv ~/Downloads/${file} ~/.ssh/`}</Code>
           )}
         </Step>
 
         <Step title="2. 개인키 파일 권한 제한">
           {isWindows ? (
-            <Code>{`icacls "${keyPath}" /inheritance:r /grant:r "%USERNAME%:R"`}</Code>
+            <Code>{`icacls "$HOME\\.ssh\\${file}" /inheritance:r /grant:r "\${env:USERNAME}:R"`}</Code>
           ) : (
             <Code>{`chmod 600 ${keyPath}`}</Code>
           )}
