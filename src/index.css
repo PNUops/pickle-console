@@ -456,6 +456,14 @@
   background-color: var(--semantic-surface-card);
 }
 
+/* 명령과 키 값을 보여주는 상자는 라이트에서도 어둡다. 뒤집힌 중립색이 이 상자를 밝게 만들지 않게 한다. */
+[data-theme='dark'] .bg-neutral-900 {
+  --color-neutral-100: #eef2f7;
+  --color-neutral-400: #8f9bb0;
+  --color-neutral-800: #243044;
+  --color-neutral-900: #0a101c;
+}
+
 /* ── View Transition (랜딩↔인증 크로스페이드) ── */
 ::view-transition-old(root),
 ::view-transition-new(root) {
