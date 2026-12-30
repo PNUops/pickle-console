@@ -168,7 +168,7 @@ describe('계정 설정 — 2단계 인증', () => {
     await waitFor(() => expect(currentPath()).toBe('/admin/account'))
   })
 
-  test('비밀번호 없는 계정은 딥링크로도 마법사가 서지 않는다', async () => {
+  test('비밀번호 없는 계정은 딥링크로 마법사 대신 할 일을 안내받는다', async () => {
     server.use(refreshSuccessHandler('access-user'))
     server.use(
       http.get('*/api/v1/me', () =>
@@ -181,6 +181,7 @@ describe('계정 설정 — 2단계 인증', () => {
     // 막다른 길이다. 행의 안내가 이유를 말하는 쪽이 맞다.
     // 탈퇴 행도 같은 문장을 쓰므로 2단계 인증 쪽만 집는다.
     await screen.findByText(/비밀번호를 설정한 뒤 등록할 수 있어요/)
+    expect(await screen.findAllByText(/‘메일 받기’를 눌러 비밀번호를 설정해 주세요/)).toHaveLength(1)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() => expect(currentPath()).toBe('/console/account'))
   })

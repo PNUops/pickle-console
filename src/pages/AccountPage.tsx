@@ -642,12 +642,14 @@ function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; hasPassw
 
   // 관리자 셸의 2FA 권유 배너가 `?enroll=2fa`로 보낸다. 배너가 가리키는 것은 화면이
   // 아니라 동작이므로, 도착과 동시에 마법사를 연다. 등록할 수 없는 계정(이미 등록됐거나
-  // 비밀번호가 없는 계정)에서는 열지 않는다 — 행에 이미 그 이유가 적혀 있다.
+  // 비밀번호가 없는 계정)에서는 열지 않는다. 비밀번호가 없으면 할 일을 알린다. 이미 이
+  // 화면에서 배너를 누른 사람에게는 화면이 그대로라 눌러도 반응이 없는 것으로 보인다.
   const enrollRequested = searchParams.get('enroll') === '2fa'
   const canEnroll = !enabled && hasPassword
   useEffect(() => {
     if (!enrollRequested) return
     if (canEnroll) setStep('password')
+    else if (!enabled) toast.error('먼저 비밀번호 줄의 ‘메일 받기’를 눌러 비밀번호를 설정해 주세요.')
     // 표식은 곧바로 지운다. 남겨 두면 새로고침마다 모달이 다시 선다. 구글 연동 복귀
     // 표식과 마찬가지로 이 키만 지운다 — 두 효과가 같은 주소를 두고 다투면 안 된다.
     setSearchParams(
@@ -658,7 +660,7 @@ function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; hasPassw
       },
       { replace: true },
     )
-  }, [enrollRequested, canEnroll, setSearchParams])
+  }, [enrollRequested, canEnroll, enabled, toast, setSearchParams])
 
   const begin = useMutation({
     mutationFn: () => beginMfaSetup(password),
