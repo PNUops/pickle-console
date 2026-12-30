@@ -282,6 +282,9 @@ TOKEN 80%와 CREDIT 100%의 합성 안내를 확인해요. `access-revoked`는 �
 | `npm run build` / `npm run preview` | 프로덕션 빌드 / 미리보기 |
 | `npm run gen:api` | API 타입 재생성 |
 
+CI는 같은 검증을 나눠서 동시에 실행해요. 테스트는 4개로 나누고, 나머지는
+`verify.sh --without-tests`로 실행해요. 모두 성공해야 필수 검사 `verify`가 통과해요.
+
 `verify.sh` 안의 `npm audit --omit=dev --audit-level=high`는 차단 게이트예요. 런타임
 의존성에 high 이상 취약점이 있으면 검증이 실패해요.
 
