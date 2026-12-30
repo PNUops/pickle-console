@@ -234,6 +234,25 @@ describe('VM network policy panel', () => {
     expect(client.getQueryData(['vm-network-policy', 'admin', vmOne])).toBeUndefined()
   })
 
+  test('keeps an edit made at the moment the editor appears', async () => {
+    vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
+    let edited = false
+    const observer = new MutationObserver(() => {
+      const peer = screen.queryByLabelText('출발지 IP/CIDR')
+      if (!peer || edited) return
+      edited = true
+      fireEvent.change(peer, { target: { value: '198.51.100.0/24' } })
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    try {
+      mount()
+      await waitFor(() => expect(edited).toBe(true))
+      expect(screen.getByLabelText('출발지 IP/CIDR')).toHaveValue('198.51.100.0/24')
+    } finally {
+      observer.disconnect()
+    }
+  })
+
   test('keeps the editor and the draft when a background refresh fails', async () => {
     vi.stubEnv('VITE_VM_NETWORK_POLICY_ENABLED', '1')
     const failingPoll = deferred()

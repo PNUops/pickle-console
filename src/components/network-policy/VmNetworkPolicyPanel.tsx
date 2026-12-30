@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   fetchAdminVmNetworkPolicy,
@@ -133,7 +133,8 @@ function VmNetworkPolicyPanelState({
     setSaveError(undefined)
   }, [enabled, unavailable, inactive, lostAccess])
 
-  useEffect(() => {
+  // A layout effect: a passive one can run after the editor appears and overwrite the first edit.
+  useLayoutEffect(() => {
     if (!policy.data || policy.data.applyState === 'INACTIVE') return
     // Revisions only grow. A response older than the revision already shown is a
     // fetch that started before a save or reload and must not roll the editor back.

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { SourcePolicyView } from '../../api/queries'
@@ -70,6 +70,25 @@ describe('source policy panel', () => {
       allowedCidrs: ['192.0.2.7/32'],
     }))
     expect(await screen.findByText('저장된 CIDR 목록만 새 연결을 허용해요.')).toBeInTheDocument()
+  })
+
+  test('keeps an edit made at the moment the editor appears', async () => {
+    vi.stubEnv('VITE_PUBLIC_SOURCE_POLICY_ENABLED', '1')
+    let edited = false
+    const observer = new MutationObserver(() => {
+      const cidrs = screen.queryByLabelText('허용할 출발지')
+      if (!cidrs || edited) return
+      edited = true
+      fireEvent.change(cidrs, { target: { value: '198.51.100.0/24' } })
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    try {
+      mount()
+      await waitFor(() => expect(edited).toBe(true))
+      expect(screen.getByLabelText('허용할 출발지')).toHaveValue('198.51.100.0/24')
+    } finally {
+      observer.disconnect()
+    }
   })
 
   test('keeps local edits and blocks retry after a revision conflict', async () => {
