@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   SourcePolicyPresetView,
@@ -88,7 +88,8 @@ function SourcePolicyPanelState({
     retry: false,
   })
 
-  useEffect(() => {
+  // Layout effects: passive ones can run after the editor appears and overwrite the first edit.
+  useLayoutEffect(() => {
     if (draftResourceKey === resourceKey) return
     setDraftResourceKey(resourceKey)
     setDraft({ cidrsText: '' })
@@ -98,7 +99,7 @@ function SourcePolicyPanelState({
     setSaveError(undefined)
   }, [draftResourceKey, resourceKey])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!policy.data || draftResourceKey !== resourceKey) return
     if (dirty) {
       if (baseRevision != null && policy.data.revision !== baseRevision) {
