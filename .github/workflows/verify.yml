@@ -27,9 +27,14 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # Every shard reports, so one failure does not hide another.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       # Date-arithmetic tests (D-day badges) assume the deployment timezone.
       TZ: Asia/Seoul
@@ -43,20 +48,65 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Run verification
-        id: verification
-        run: bash scripts/verify.sh
-      - name: Prepare development candidate
-        if: ${{ success() && github.repository == 'PNUops/pickle-console' && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+      - name: Run test shard
+        run: npm run test -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run verification without tests
+        run: bash scripts/verify.sh --without-tests
+
+  # The branch rules require this name. GitHub counts a skipped required job as
+  # passed, so this job always runs and fails unless every other job succeeded.
+  verify:
+    needs: [tests, checks]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
         env:
-          CANDIDATE_VERIFY_OUTCOME: ${{ steps.verification.outcome }}
+          TESTS: ${{ needs.tests.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          echo "tests: $TESTS, checks: $CHECKS"
+          [ "$TESTS" = success ] && [ "$CHECKS" = success ]
+
+  development-candidate:
+    needs: verify
+    if: ${{ github.repository == 'PNUops/pickle-console' && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Prepare development candidate
+        env:
+          CANDIDATE_VERIFY_OUTCOME: ${{ needs.verify.result }}
           VITE_DEPLOY_TARGET: development
         run: |
           env -u VITE_VM_NETWORK_POLICY_ENABLED -u VITE_PUBLIC_SOURCE_POLICY_ENABLED npm run --silent build
           python3 -B scripts/prepare-development-candidate.py --output "$RUNNER_TEMP/development-candidate"
       - name: Upload development candidate
         id: candidate_upload
-        if: ${{ success() && github.repository == 'PNUops/pickle-console' && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
         uses: actions/upload-artifact@v7
         with:
           name: development-console-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -66,7 +116,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Record uploaded candidate identity
-        if: ${{ success() && github.repository == 'PNUops/pickle-console' && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
         env:
           ARTIFACT_ID: ${{ steps.candidate_upload.outputs.artifact-id }}
           ARCHIVE_SHA256: ${{ steps.candidate_upload.outputs.artifact-digest }}

@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Full verification gate: lint + typecheck + test + build + dependency audit.
 # Run before every commit batch.
+# --without-tests is for CI only: verify.yml runs the tests in parallel shards.
 set -euo pipefail
+case "$*" in
+    "") tests=run ;;
+    --without-tests) tests=skip ;;
+    *) echo "usage: scripts/verify.sh [--without-tests]" >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")/.."
 python3 -B scripts/test-development-candidate.py
 npm run --silent lint
 npm run --silent typecheck
-npm run --silent test >/dev/null
+[ "$tests" = skip ] || npm run --silent test >/dev/null
 npm run --silent build >/dev/null
 
 # Security gate: runtime (production) dependencies must be free of
@@ -71,4 +77,4 @@ echo "--- npm audit report (informational, all deps) ---"
 npm audit || true
 
 
-echo "console verify OK"
+if [ "$tests" = skip ]; then echo "console verify OK (tests not run)"; else echo "console verify OK"; fi
